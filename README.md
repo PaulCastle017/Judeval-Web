@@ -182,7 +182,7 @@ Comandos útiles:
    ```bash
    npx supabase login                               # abre el navegador para autorizar el CLI
    npx supabase link --project-ref <REF>            # <REF> = el id de la URL del proyecto; pide la contraseña de la BD
-   npx supabase db push                             # aplica supabase/migrations/*
+   npx supabase db push --linked                    # aplica supabase/migrations/* en la nube (--linked es obligatorio: ver nota)
    ```
 
    Alternativa sin CLI: en **SQL Editor**, pega y ejecuta en orden el contenido de
@@ -265,7 +265,7 @@ Cada `git push` a `main` vuelve a desplegar la web automáticamente.
   La carpeta `backups/` está excluida de Git. Guarda el archivo en un sitio seguro, porque contiene datos de menores.
 - **Cambios en la base de datos**:
   1. Crea una migración nueva con `npx supabase migration new nombre` y prueba en local con `npm run db:reset`, `npm run db:test` y `npm run smoke`.
-  2. Aplícala en la nube con `npx supabase db push`.
+  2. Aplícala en la nube con `npx supabase db push --linked`.
   3. Regenera los tipos con `npm run db:types`.
 - **Días de entrenamiento**: Lunes y miércoles se dedujeron de las notas de disponibilidad, también para las categorías de voley (copiadas de las de fútbol sala). Revísalo en **Admin → Categorías**, donde además se elige el deporte de cada categoría.
 - **Nueva temporada**: actualiza la temporada de las categorías y cambia el estado de los jugadores que se van a «Baja». Así se conserva su historial.
@@ -275,7 +275,10 @@ Cada `git push` a `main` vuelve a desplegar la web automáticamente.
 ## 6. Publicar una actualización que cambia la base de datos
 
 Cuando una versión incluye una migración nueva en `supabase/migrations/`, **el orden importa**: la web nueva necesita la base de datos ya migrada.
-`npx supabase db push` aplica solo las migraciones que falten.
+`npx supabase db push --linked` aplica solo las migraciones que falten.
+
+> **Siempre con `--linked`.** Desde la CLI de Supabase v3 (la del proyecto), `db push` sin `--linked` se aplica a la base de datos
+> **local** y no a la de la web: el comando terminaría «bien» pero la web real quedaría sin migrar.
 
 | Migración | Qué añade | Riesgo |
 | --- | --- | --- |
@@ -295,7 +298,7 @@ Cuando una versión incluye una migración nueva en `supabase/migrations/`, **el
 2. **Aplicar la migración** en Supabase:
 
    ```bash
-   npx supabase db push
+   npx supabase db push --linked
    ```
 
    (Sin CLI: pega el contenido del archivo de la migración en **SQL Editor** y ejecútalo una vez.)
