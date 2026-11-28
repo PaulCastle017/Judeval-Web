@@ -40,20 +40,3 @@ export function clearAllStoredSports() {
     /* nada que limpiar */
   }
 }
-
-export function readNumberPref(key: string, fallback: number, min: number, max: number): number {
-  try {
-    const n = Number(localStorage.getItem(key))
-    return Number.isInteger(n) && n >= min && n <= max ? n : fallback
-  } catch {
-    return fallback
-  }
-}
-
-export function writeNumberPref(key: string, value: number) {
-  try {
-    localStorage.setItem(key, String(value))
-  } catch {
-    /* preferencia no persistente */
-  }
-}

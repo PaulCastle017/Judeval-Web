@@ -54,12 +54,22 @@ describe('playerSchema', () => {
 
 describe('noteSchema', () => {
   it('rechaza notas vacías', () => {
-    const r = parseForm(noteSchema, { type: 'observacion', topic: '', body: '   ', note_date: '2026-10-29', follow_up: false })
+    const r = parseForm(noteSchema, { type: 'observacion', topic: '', body: '   ', note_date: '2026-10-29', follow_up: false, follow_up_owner: 'todos' })
     expect(r.ok).toBe(false)
   })
   it('convierte el tema vacío en null', () => {
-    const r = parseForm(noteSchema, { type: 'conversacion', topic: '', body: 'Hola', note_date: '2026-10-29', follow_up: true })
+    const r = parseForm(noteSchema, { type: 'conversacion', topic: '', body: 'Hola', note_date: '2026-10-29', follow_up: true, follow_up_owner: 'todos' })
     expect(r.ok && r.data.topic).toBeNull()
+  })
+  it('responsable: un entrenador, «Todos» (null) y ninguno si no hay seguimiento', () => {
+    const base = { type: 'observacion', topic: '', body: 'Hola', note_date: '2026-10-29' }
+    const one = parseForm(noteSchema, { ...base, follow_up: true, follow_up_owner: CAT })
+    expect(one.ok && one.data.follow_up_owner).toBe(CAT)
+    const all = parseForm(noteSchema, { ...base, follow_up: true, follow_up_owner: 'todos' })
+    expect(all.ok && all.data.follow_up_owner).toBeNull()
+    const none = parseForm(noteSchema, { ...base, follow_up: false, follow_up_owner: CAT })
+    expect(none.ok && none.data.follow_up_owner).toBeNull()
+    expect(parseForm(noteSchema, { ...base, follow_up: true, follow_up_owner: 'nadie' }).ok).toBe(false)
   })
 })
 

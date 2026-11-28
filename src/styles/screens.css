@@ -339,3 +339,12 @@
 .acta-section { scroll-margin-top: 5rem; }
 .acta-section h2 { font-size: var(--fs-lg); }
 .acta-summary { padding-top: var(--s3); border-top: 1px solid var(--border); }
+
+/* Compromisos: el que se abre desde Inicio se resalta un momento */
+.commitment-highlight { box-shadow: 0 0 0 3px var(--brand), var(--shadow-2); animation: highlight-fade 2.5s ease-out 1 forwards; }
+@keyframes highlight-fade { from { box-shadow: 0 0 0 6px var(--brand-tint-strong), var(--shadow-2); } to { box-shadow: 0 0 0 2px var(--brand-tint-strong), var(--shadow-1); } }
+
+/* Seguimientos: responsable y su cambio en línea */
+.owner { margin-top: var(--s1); }
+.owner-edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s1); }
+.owner-edit select { flex: 1 1 14rem; width: auto; }

@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(150);
+select plan(159);
 
 -- Usuarios de prueba ---------------------------------------------------------------
 insert into auth.users (id, email, aud, role) values
@@ -129,13 +129,11 @@ select throws_ok($$insert into public.categories (name, sport) values ('Test', '
 
 set local role anon;
 select throws_ok('select * from public.review_players', '42501', null, 'anon no puede leer etiquetas de revisiones');
-select throws_ok($$select * from public.player_last_news('futsal')$$, '42501', null, 'anon no puede consultar noticias');
 select throws_ok($$select public.save_review(null, 'futsal', current_date, 'x', '{}')$$, '42501', null, 'anon no puede guardar revisiones');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated"}', true);
 set local role authenticated;
-select is((select count(*)::int from public.player_last_news('futsal')), 0, 'inactivo: no ve noticias de jugadores');
 select throws_ok($$select public.save_review(null, 'futsal', current_date, 'x', '{}')$$, '42501', null, 'inactivo: no puede guardar revisiones');
 reset role;
 
@@ -153,12 +151,6 @@ select is((select count(*)::int from review_players rp join staff_reviews r on r
 select throws_ok($$select public.save_review(null, 'futsal', current_date, 'Atómica',
   array['00000000-0000-0000-0000-00000000dead']::uuid[])$$, '23503', null, 'save_review: un jugador inexistente aborta la operación');
 select is((select count(*)::int from staff_reviews where body = 'Atómica'), 0, 'save_review es atómica: no queda revisión a medias');
-select is((select count(*)::int from public.player_last_news('futsal') where player_id = '00000000-0000-0000-0000-0000000000f1'),
-  1, 'coach: las noticias de fútbol incluyen a sus jugadores');
-select is((select count(*)::int from public.player_last_news('futsal') where player_id = '00000000-0000-0000-0000-0000000000f3'),
-  0, 'las noticias de fútbol no incluyen jugadores de voley');
-select isnt((select last_news_date from public.player_last_news('futsal') where player_id = '00000000-0000-0000-0000-0000000000f1'),
-  null, 'noticias: fecha de la última nota del jugador');
 select throws_ok($$insert into public.training_sessions (category_id, session_date, exercises)
   values ('00000000-0000-0000-0000-00000000ca71', '2030-01-01', '{"a": 1}')$$, '23514', null, 'exercises debe ser una lista');
 select lives_ok($$insert into public.training_sessions (category_id, session_date, start_time, duration_minutes, exercises)
@@ -400,6 +392,58 @@ select lives_ok($$delete from public.calendar_events where id = '00000000-0000-0
 reset role;
 select is((select count(*)::int from calendar_events where id = '00000000-0000-0000-0000-00000000ee01'), 0, 'el evento queda borrado');
 select is((select event_id from meetings where id = '00000000-0000-0000-0000-00000000aa01'), null, 'al borrar el evento, el acta se conserva sin vínculo');
+
+-- RESPONSABLE DE LOS SEGUIMIENTOS Y COMPROMISOS DE «TODA LA ESCUELA» (v8) -------------------
+-- Sin claims: el trigger de auditoría no sustituye el autor de los datos de prueba
+select set_config('request.jwt.claims', '{}', true);
+insert into player_notes (id, player_id, author_id, body, follow_up, follow_up_owner) values
+  ('00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000c1', 'Seguimiento de coach1', true, '00000000-0000-0000-0000-0000000000c1'),
+  ('00000000-0000-0000-0000-00000000b0f2', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000c1', 'Seguimiento de todos', true, null),
+  ('00000000-0000-0000-0000-00000000b0f3', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000c1', 'Nota sin seguimiento', false, null);
+
+set local role anon;
+select throws_ok($$select public.set_note_follow_up_owner('00000000-0000-0000-0000-00000000b0f1', null)$$, '42501', null, 'anon no puede cambiar responsables');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c2","role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok($$select public.set_note_follow_up_owner('00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-0000000000c2')$$,
+  '42501', null, 'ni autor ni responsable: no puede cambiar el responsable');
+select lives_ok($$select public.set_note_follow_up_owner('00000000-0000-0000-0000-00000000b0f2', '00000000-0000-0000-0000-0000000000c2')$$,
+  'con responsable «Todos», cualquiera puede asumirlo');
+select is((select follow_up_owner from player_notes where id = '00000000-0000-0000-0000-00000000b0f2'), '00000000-0000-0000-0000-0000000000c2'::uuid, 'queda el nuevo responsable');
+select lives_ok($$insert into public.player_notes (player_id, body, follow_up, follow_up_owner)
+  values ('00000000-0000-0000-0000-0000000000f1', 'Asignado a coach1', true, '00000000-0000-0000-0000-0000000000c1')$$, 'al crear se puede asignar a otra persona');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$select public.set_note_follow_up_owner('00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-0000000000c2')$$,
+  'el autor cambia el responsable');
+select throws_ok($$select public.set_note_follow_up_owner('00000000-0000-0000-0000-00000000b0f1', '00000000-0000-0000-0000-0000000000d1')$$,
+  '23503', null, 'el responsable debe ser una cuenta activa');
+select throws_ok($$select public.set_note_follow_up_owner('00000000-0000-0000-0000-00000000b0f3', null)$$,
+  'P0002', null, 'solo las notas con seguimiento tienen responsable');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c2","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$select public.set_note_follow_up_owner('00000000-0000-0000-0000-00000000b0f1', null)$$,
+  'el responsable actual lo pasa a «Todos»');
+select is((select follow_up_owner from player_notes where id = '00000000-0000-0000-0000-00000000b0f1'), null, 'el seguimiento queda para todos');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$select public.set_note_follow_up_owner('00000000-0000-0000-0000-00000000b0f2', '00000000-0000-0000-0000-0000000000c1')$$,
+  'admin: cambia el responsable de cualquier seguimiento');
+-- Compromisos de toda la escuela (los dos deportes)
+select lives_ok($$insert into public.team_commitments (sport, title) values (null, 'Compromiso de la escuela')$$, 'compromiso de toda la escuela');
+select throws_ok($$insert into public.team_commitments (sport, category_id, title) values (null, '00000000-0000-0000-0000-00000000ca71', 'Mal')$$,
+  '23514', null, 'un compromiso de toda la escuela no lleva categoría');
+reset role;
+
+select hasnt_function('public', 'player_last_news', '«Sin noticias individuales» retirada');
 
 select * from finish();
 rollback;

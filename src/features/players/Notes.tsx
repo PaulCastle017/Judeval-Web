@@ -8,6 +8,8 @@ import { noteSchema, parseForm, type FieldErrors } from '../../lib/validation'
 import { useAuth } from '../../auth/AuthProvider'
 import { useWords } from '../../i18n/useWords'
 import { Badge, ConfirmButton, EmptyState, ErrorMessage, Field } from '../../components/ui'
+import { ownerToValue } from '../../lib/followUp'
+import { FollowUpOwner, OwnerSelect } from './FollowUpOwner'
 import type { Enums, Tables } from '../../types/database'
 
 type Note = Tables<'player_notes'>
@@ -39,6 +41,7 @@ type NoteFormProps = {
 export function NoteForm({ playerId, playerOptions, note, initialType, initialFollowUp, onDone }: NoteFormProps) {
   const queryClient = useQueryClient()
   const w = useWords()
+  const { profile } = useAuth()
   const [selectedPlayer, setSelectedPlayer] = useState(playerId ?? '')
   const [form, setForm] = useState({
     type: note?.type ?? initialType ?? ('conversacion' as Enums<'note_type'>),
@@ -46,6 +49,8 @@ export function NoteForm({ playerId, playerOptions, note, initialType, initialFo
     body: note?.body ?? '',
     note_date: note?.note_date ?? todayISO(),
     follow_up: note?.follow_up ?? initialFollowUp ?? false,
+    // Por defecto, quien lo crea; en una nota existente, su responsable actual
+    follow_up_owner: note ? ownerToValue(note.follow_up_owner) : (profile?.id ?? 'todos'),
   })
   const [errors, setErrors] = useState<FieldErrors>({})
 
@@ -128,6 +133,11 @@ export function NoteForm({ playerId, playerOptions, note, initialType, initialFo
         <input type="checkbox" checked={form.follow_up} onChange={(e) => setForm({ ...form, follow_up: e.target.checked })} />
         Requiere seguimiento (aparecerá en Inicio hasta marcarlo como resuelto)
       </label>
+      {form.follow_up && (
+        <Field label="Responsable del seguimiento" error={errors.follow_up_owner} hint="Una persona concreta del equipo técnico o, si lo acompañáis a la vez, el equipo entero.">
+          <OwnerSelect value={form.follow_up_owner} onChange={(v) => setForm({ ...form, follow_up_owner: v })} />
+        </Field>
+      )}
       <div className="row">
         <button className="btn btn-primary" disabled={save.isPending}>
           {save.isPending ? 'Guardando…' : note ? 'Guardar cambios' : 'Añadir nota'}
@@ -193,6 +203,7 @@ export function NoteList({ notes, playerId }: { notes: Note[]; playerId: string 
             </header>
             <p className="note-body">{n.body}</p>
             <footer className="row">
+              {n.follow_up && !n.follow_up_done && <FollowUpOwner noteId={n.id} authorId={n.author_id} ownerId={n.follow_up_owner} />}
               {n.follow_up && (
                 <label className="checkbox small">
                   <input

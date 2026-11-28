@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
@@ -9,6 +10,7 @@ import { useSport } from '../../sport/SportProvider'
 import { useWords } from '../../i18n/useWords'
 import { Badge, ConfirmButton, EmptyState, ErrorMessage, Field, PageHeader, Spinner } from '../../components/ui'
 import type { Enums, Tables } from '../../types/database'
+import { columnsToScope, SCHOOL_SCOPE, scopeToColumns } from '../../lib/commitments'
 
 type Commitment = Tables<'team_commitments'>
 type Status = Enums<'commitment_status'>
@@ -23,19 +25,38 @@ export function CommitmentsPage() {
   const categories = useCategories(sport)
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
-  const [statusFilter, setStatusFilter] = useState<Status | ''>('')
+  const [params] = useSearchParams()
+  const location = useLocation()
+  // ?estado=pendiente (desde «⏳ Objetivos pendientes» de Inicio) llega ya filtrado
+  const [statusFilter, setStatusFilter] = useState<Status | ''>(() => STATUSES.find((s) => s === params.get('estado')) ?? '')
   const [showArchived, setShowArchived] = useState(false)
   const commitments = useQuery({
     queryKey: ['commitments', sport],
     queryFn: async () =>
-      unwrap(await supabase.from('team_commitments').select('*').eq('sport', sport).order('sort_order').order('created_at')),
+      unwrap(
+        await supabase
+          .from('team_commitments')
+          .select('*')
+          // Los del deporte activo y los de toda la escuela (sport null)
+          .or(`sport.eq.${sport},sport.is.null`)
+          .order('sort_order')
+          .order('created_at'),
+      ),
   })
+
+  // #compromiso-<id>: al llegar desde Inicio, se lleva la vista al compromiso y se resalta
+  const targetId = location.hash.startsWith('#compromiso-') ? location.hash.slice('#compromiso-'.length) : null
+  useEffect(() => {
+    if (!targetId || !commitments.isSuccess) return
+    document.getElementById(`compromiso-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [targetId, commitments.isSuccess])
 
   const visible = (commitments.data ?? []).filter((c) => (showArchived || c.active) && (!statusFilter || c.status === statusFilter))
   const countBy = (s: Status) => (commitments.data ?? []).filter((c) => (showArchived || c.active) && c.status === s).length
-  const groups = [
-    { id: null as string | null, name: `Todo ${SPORT_LABELS[sport]}` },
-    ...(categories.data ?? []).map((c) => ({ id: c.id as string | null, name: c.name })),
+  const groups: { key: string; name: string; match: (c: Commitment) => boolean }[] = [
+    { key: 'escuela', name: '🏫 Toda la escuela', match: (c) => c.sport === null },
+    { key: 'deporte', name: `Todo ${SPORT_LABELS[sport]}`, match: (c) => c.sport !== null && c.category_id === null },
+    ...(categories.data ?? []).map((cat) => ({ key: cat.id, name: cat.name, match: (c: Commitment) => c.category_id === cat.id })),
   ]
 
   return (
@@ -75,17 +96,18 @@ export function CommitmentsPage() {
       {commitments.isSuccess && visible.length === 0 && <EmptyState>No hay compromisos con este filtro.</EmptyState>}
       {commitments.isSuccess &&
         groups.map((g) => {
-          const items = visible.filter((c) => c.category_id === g.id)
+          const items = visible.filter(g.match)
           if (!items.length) return null
           return (
-            <section key={g.id ?? 'all'} className="stack-sm">
+            <section key={g.key} className="stack-sm">
               <h2>{g.name}</h2>
+              {g.key === 'escuela' && <p className="muted small">Se ven y se actualizan igual desde fútbol sala y desde voley.</p>}
               <div className="commitment-grid">
                 {items.map((c) =>
                   editing === c.id ? (
                     <CommitmentForm key={c.id} commitment={c} onDone={() => setEditing(null)} />
                   ) : (
-                    <CommitmentCard key={c.id} commitment={c} onEdit={() => setEditing(c.id)} />
+                    <CommitmentCard key={c.id} commitment={c} highlighted={c.id === targetId} onEdit={() => setEditing(c.id)} />
                   ),
                 )}
               </div>
@@ -96,7 +118,7 @@ export function CommitmentsPage() {
   )
 }
 
-function CommitmentCard({ commitment: c, onEdit }: { commitment: Commitment; onEdit: () => void }) {
+function CommitmentCard({ commitment: c, highlighted, onEdit }: { commitment: Commitment; highlighted: boolean; onEdit: () => void }) {
   const queryClient = useQueryClient()
   const update = useMutation({
     mutationFn: async (patch: Partial<Pick<Commitment, 'active' | 'status'>>) =>
@@ -109,12 +131,18 @@ function CommitmentCard({ commitment: c, onEdit }: { commitment: Commitment; onE
   })
 
   return (
-    <article className={`card commitment commitment-${c.status}${c.active ? '' : ' inactive'}`}>
+    <article
+      id={`compromiso-${c.id}`}
+      className={`card commitment commitment-${c.status}${c.active ? '' : ' inactive'}${highlighted ? ' commitment-highlight' : ''}`}
+    >
       <header className="row space-between">
         <Badge tone={STATUS_TONE[c.status]}>
           {STATUS_ICON[c.status]} {COMMITMENT_STATUS_LABELS[c.status]}
         </Badge>
-        {!c.active && <Badge>Archivado</Badge>}
+        <span className="row-tight">
+          {!c.sport && <Badge tone="info">🏫 Toda la escuela</Badge>}
+          {!c.active && <Badge>Archivado</Badge>}
+        </span>
       </header>
       <h3>{c.title}</h3>
       {c.description && <p>{c.description}</p>}
@@ -149,12 +177,14 @@ function CommitmentCard({ commitment: c, onEdit }: { commitment: Commitment; onE
 
 function CommitmentForm({ commitment, onDone }: { commitment?: Commitment; onDone: () => void }) {
   const queryClient = useQueryClient()
-  const sport = useSport()
-  const categories = useCategories(commitment?.sport ?? sport)
+  const activeSport = useSport()
+  // Deporte de las categorías del selector: el del compromiso o, si es de toda la escuela, el activo
+  const formSport = commitment?.sport ?? activeSport
+  const categories = useCategories(formSport)
   const [form, setForm] = useState({
     title: commitment?.title ?? '',
     description: commitment?.description ?? '',
-    category_id: commitment?.category_id ?? '',
+    scope: commitment ? columnsToScope(commitment) : '',
     status: commitment?.status ?? ('pendiente' as Status),
     sort_order: String(commitment?.sort_order ?? 10),
   })
@@ -162,10 +192,12 @@ function CommitmentForm({ commitment, onDone }: { commitment?: Commitment; onDon
 
   const save = useMutation({
     mutationFn: async (values: ReturnType<typeof commitmentSchema.parse>) => {
+      // «Toda la escuela» → sin deporte ni categoría; si no, el deporte del selector y la categoría elegida
+      const row = { ...values, ...scopeToColumns(form.scope, formSport) }
       if (commitment) {
-        return unwrap(await supabase.from('team_commitments').update(values).eq('id', commitment.id).select('id').single())
+        return unwrap(await supabase.from('team_commitments').update(row).eq('id', commitment.id).select('id').single())
       }
-      return unwrap(await supabase.from('team_commitments').insert({ ...values, sport }).select('id').single())
+      return unwrap(await supabase.from('team_commitments').insert(row).select('id').single())
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['commitments'] })
@@ -175,7 +207,7 @@ function CommitmentForm({ commitment, onDone }: { commitment?: Commitment; onDon
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    const parsed = parseForm(commitmentSchema, form)
+    const parsed = parseForm(commitmentSchema, { ...form, category_id: form.scope === SCHOOL_SCOPE ? '' : form.scope })
     if (!parsed.ok) return setErrors(parsed.errors)
     setErrors({})
     save.mutate(parsed.data)
@@ -201,8 +233,9 @@ function CommitmentForm({ commitment, onDone }: { commitment?: Commitment; onDon
           </select>
         </Field>
         <Field label="Ámbito" error={errors.category_id}>
-          <select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
-            <option value="">Todo {SPORT_LABELS[commitment?.sport ?? sport]}</option>
+          <select value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })}>
+            <option value={SCHOOL_SCOPE}>🏫 Toda la escuela (fútbol sala y voley)</option>
+            <option value="">Todo {SPORT_LABELS[formSport]}</option>
             {categories.data?.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}

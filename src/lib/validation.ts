@@ -47,7 +47,13 @@ export const noteSchema = z.object({
   body: z.string().trim().min(1, 'Escribe el contenido de la nota').max(4000, 'Máximo 4000 caracteres'),
   note_date: date,
   follow_up: z.boolean(),
-})
+  // Responsable del seguimiento: un entrenador (id) o 'todos' (null = «Todos los entrenadores»).
+  // Sin seguimiento no hay responsable.
+  follow_up_owner: z.union([z.literal('todos'), z.uuid('Elige un responsable')]),
+}).transform(({ follow_up_owner, ...rest }) => ({
+  ...rest,
+  follow_up_owner: rest.follow_up && follow_up_owner !== 'todos' ? follow_up_owner : null,
+}))
 
 export const sessionSchema = z.object({
   notes: optionalText(2000),

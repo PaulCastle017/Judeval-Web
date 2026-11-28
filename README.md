@@ -8,7 +8,10 @@ Basada en la guía «Acompañar, unir y hacer equipo»:
   Todas las palabras con género salen de `src/i18n/gender.ts`; un test impide escribirlas a mano en las pantallas. En voley no se muestra el campo «Posición».
 - **Inicio**: recordatorio de la **encuesta de asistencia por WhatsApp** (martes y domingo desde las 08:00, hora de Madrid; una fila por categoría,
   se marca como enviada para todo el equipo técnico y se rearma cada turno), entrenamientos programados, **📅 próximos eventos** del calendario (14 días),
-  seguimientos pendientes (con ➕) y jugadores «sin noticias individuales» en X días (X lo configura cada entrenador).
+  **🔔 seguimientos pendientes** con su **responsable** (un entrenador o «Todos») y el filtro «🙋 Los míos», **🩹 lesionados** del deporte activo
+  y **⏳ objetivos pendientes** (compromisos del deporte y de toda la escuela; cada uno lleva a su ficha en Compromisos).
+- **Seguimientos**: al crear una nota con seguimiento se elige el responsable (por defecto, quien la crea; o «Todos» si se acompaña entre
+  todo el equipo técnico). Lo pueden cambiar el autor, el responsable actual (cualquiera si es de «Todos») o un admin.
 - **Jugadores**: ficha por categoría con disponibilidad, consideraciones físicas, asistencia, revisiones en las que se le menciona y cronología de notas
   (observaciones, conversaciones individuales, reconocimientos e incidencias) con seguimientos pendientes.
 - **Entrenamientos**: pestañas Próximos / Anteriores / **Biblioteca de ejercicios**. Cada sesión tiene fecha, hora, duración, categoría, notas y ejercicios;
@@ -46,7 +49,8 @@ Basada en la guía «Acompañar, unir y hacer equipo»:
   con rivales y lugares recientes) y el ejercicio una hoja a pantalla completa con «Vídeo / Texto» y «Pegar enlace». Categoría, fecha y
   horas se proponen solas (categoría habitual del entrenador, próximo día de entreno, próximo sábado). En escritorio y al editar, todo
   sigue en una sola pantalla. Botones y campos de al menos 44 px y letra de 16 px en los campos (sin zoom en iOS).
-- **Compromisos**: «Nuestro estilo Judeval», con estado (Objetivo Cumplido, Pendiente o No Conseguido) y filtros.
+- **Compromisos**: «Nuestro estilo Judeval», con estado (Objetivo Cumplido, Pendiente o No Conseguido) y filtros. Ámbitos: **🏫 Toda la escuela**
+  (se ve y se actualiza igual desde fútbol sala y voley), todo el deporte o una categoría.
 - **Guía rápida**: resumen de la guía.
 - **Administración**: altas y bajas de entrenadores, roles, contraseñas y categorías.
 
@@ -280,6 +284,7 @@ Cuando una versión incluye una migración nueva en `supabase/migrations/`, **el
 | `20261102120000_sets_lineups_library.sql` | Resultado de voley por sets, alineaciones y biblioteca de ejercicios | Solo añade; los partidos de voley anteriores con marcador numérico se conservan y siguen siendo editables |
 | `20261103120000_finish_and_review_links.sql` | «Finalizar» entrenamientos y partidos, y revisiones vinculadas a un evento (una por evento) | Solo añade columnas, pero **cambia la función `save_review`**: entre la migración y el `git push` la web antigua no puede guardar revisiones. Haz los dos pasos seguidos |
 | `20261118120000_calendar_meetings_integrity.sql` | Calendario (`calendar_events`), actas (`meetings`), `save_match_day` y triggers de integridad (convocatoria de la categoría, categoría bloqueada con convocatoria o lista, no finalizar antes del día) | Solo añade objetos. Los triggers solo afectan a cambios nuevos: los datos existentes no se tocan |
+| `20261128120000_followup_owner_school_commitments.sql` | Responsable de los seguimientos (`player_notes.follow_up_owner` + RPC `set_note_follow_up_owner`) y compromisos de «Toda la escuela» | Los seguimientos que ya existían pasan a tener como responsable a su autor. **Quita la función `player_last_news`** («Sin noticias», retirada): la web antigua fallaría solo en esa tarjeta, así que migración y `git push` seguidos |
 
 1. **Copia de seguridad**:
 

@@ -6,7 +6,6 @@ import { toMessage } from '../../lib/errors'
 import { staffName, unwrap, useCategories, usePlayers, useStaff } from '../../lib/queries'
 import {
   addDays,
-  daysBetween,
   endTime,
   formatDate,
   formatLongDate,
@@ -21,7 +20,11 @@ import { parseExercises } from '../../lib/validation'
 import { useAuth } from '../../auth/AuthProvider'
 import { useSport } from '../../sport/SportProvider'
 import { useWords } from '../../i18n/useWords'
-import { readNumberPref, writeNumberPref, type Sport } from '../../sport/storage'
+import type { Sport } from '../../sport/storage'
+import { isMine } from '../../lib/followUp'
+import { FollowUpOwner } from '../players/FollowUpOwner'
+import { InjuredPlayers } from './InjuredPlayers'
+import { PendingCommitments } from './PendingCommitments'
 import { EmptyState, ErrorMessage, Spinner } from '../../components/ui'
 import { NoteForm } from '../players/Notes'
 import { PollReminder } from './PollReminder'
@@ -29,9 +32,6 @@ import { UpcomingEvents } from './UpcomingEvents'
 import { PendingReviews } from './PendingReviews'
 
 const UPCOMING_DAYS = 14
-const NO_NEWS_DEFAULT = 14
-const NO_NEWS_MIN = 1
-const NO_NEWS_MAX = 90
 
 export function DashboardPage() {
   const { profile } = useAuth()
@@ -52,7 +52,8 @@ export function DashboardPage() {
       <UpcomingEvents today={today} />
       <PendingReviews sport={sport} today={today} />
       <PendingFollowUps sport={sport} />
-      <NoRecentNews sport={sport} today={today} userId={profile?.id ?? 'anon'} />
+      <InjuredPlayers sport={sport} />
+      <PendingCommitments sport={sport} />
     </div>
   )
 }
@@ -146,6 +147,8 @@ function UpcomingTrainings({ sport, today }: { sport: Sport; today: string }) {
 function PendingFollowUps({ sport }: { sport: Sport }) {
   const queryClient = useQueryClient()
   const w = useWords()
+  const { profile } = useAuth()
+  const [onlyMine, setOnlyMine] = useState(false)
   const staff = useStaff()
   const players = usePlayers(sport)
   const [adding, setAdding] = useState(false)
@@ -160,7 +163,7 @@ function PendingFollowUps({ sport }: { sport: Sport }) {
         : unwrap(
             await supabase
               .from('player_notes')
-              .select('id, body, note_date, type, author_id, player_id')
+              .select('id, body, note_date, type, author_id, player_id, follow_up_owner')
               .eq('follow_up', true)
               .eq('follow_up_done', false)
               .in('player_id', ids)
@@ -173,6 +176,8 @@ function PendingFollowUps({ sport }: { sport: Sport }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notes'] }),
   })
   const playerById = new Map(players.data?.map((p) => [p.id, p]))
+  const mineCount = (notes.data ?? []).filter((n) => isMine(n, profile?.id)).length
+  const visible = (notes.data ?? []).filter((n) => !onlyMine || isMine(n, profile?.id))
 
   return (
     <section className="card">
@@ -191,9 +196,20 @@ function PendingFollowUps({ sport }: { sport: Sport }) {
       {players.isError && <ErrorMessage error={players.error} onRetry={players.refetch} />}
       {notes.isError && <ErrorMessage error={notes.error} onRetry={notes.refetch} />}
       {resolve.isError && <ErrorMessage message={toMessage(resolve.error)} />}
+      {notes.isSuccess && notes.data.length > 0 && (
+        <div className="chips" role="radiogroup" aria-label="Qué seguimientos ver">
+          <button type="button" role="radio" aria-checked={!onlyMine} className={`chip${onlyMine ? '' : ' chip-on'}`} onClick={() => setOnlyMine(false)}>
+            Todos ({notes.data.length})
+          </button>
+          <button type="button" role="radio" aria-checked={onlyMine} className={`chip${onlyMine ? ' chip-on' : ''}`} onClick={() => setOnlyMine(true)}>
+            🙋 Los míos ({mineCount})
+          </button>
+        </div>
+      )}
       {notes.isSuccess && notes.data.length === 0 && !adding && <EmptyState>No hay seguimientos pendientes.</EmptyState>}
+      {notes.isSuccess && notes.data.length > 0 && visible.length === 0 && <EmptyState>No tienes seguimientos asignados.</EmptyState>}
       <ul className="list">
-        {notes.data?.map((n) => {
+        {visible.map((n) => {
           const player = playerById.get(n.player_id)
           return (
             <li key={n.id} className="followup-row">
@@ -202,9 +218,10 @@ function PendingFollowUps({ sport }: { sport: Sport }) {
                   <strong>{player ? playerName(player) : w.Player}</strong>
                 </Link>{' '}
                 <span className="muted small">
-                  {formatDate(n.note_date)} · {staffName(staff.data, n.author_id)}
+                  {formatDate(n.note_date)} · apuntado por {staffName(staff.data, n.author_id)}
                 </span>
                 <p className="clamp">{n.body}</p>
+                <FollowUpOwner noteId={n.id} authorId={n.author_id} ownerId={n.follow_up_owner} />
               </div>
               <button className="btn btn-small" onClick={() => resolve.mutate(n.id)} disabled={resolve.isPending}>
                 Resuelto
@@ -213,84 +230,6 @@ function PendingFollowUps({ sport }: { sport: Sport }) {
           )
         })}
       </ul>
-    </section>
-  )
-}
-
-function NoRecentNews({ sport, today, userId }: { sport: Sport; today: string; userId: string }) {
-  const w = useWords()
-  const prefKey = `judeval.noNewsDays.${userId}`
-  const [days, setDays] = useState(() => readNumberPref(prefKey, NO_NEWS_DEFAULT, NO_NEWS_MIN, NO_NEWS_MAX))
-  const [draft, setDraft] = useState(String(days))
-  const categories = useCategories(sport)
-  const players = usePlayers(sport)
-  const news = useQuery({
-    queryKey: ['notes', 'last-news', sport],
-    queryFn: async () => unwrap(await supabase.rpc('player_last_news', { p_sport: sport })),
-  })
-
-  function commitDays(value: string) {
-    const n = Math.round(Number(value))
-    const clamped = Number.isFinite(n) ? Math.min(NO_NEWS_MAX, Math.max(NO_NEWS_MIN, n)) : days
-    setDays(clamped)
-    setDraft(String(clamped))
-    writeNumberPref(prefKey, clamped)
-  }
-
-  const catName = new Map(categories.data?.map((c) => [c.id, c.name]))
-  const playerById = new Map(players.data?.map((p) => [p.id, p]))
-  const stale = (news.data ?? [])
-    .map((r) => ({ ...r, ago: r.last_news_date ? daysBetween(r.last_news_date, today) : null }))
-    .filter((r) => r.ago === null || r.ago >= days)
-    .sort((a, b) => (b.ago ?? Infinity) - (a.ago ?? Infinity))
-
-  return (
-    <section className="card">
-      <div className="card-head">
-        <h2>🕒 Sin noticias individuales en {days} días</h2>
-        <label className="inline-field small">
-          Días
-          <input
-            type="number"
-            min={NO_NEWS_MIN}
-            max={NO_NEWS_MAX}
-            className="input-narrow"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={(e) => commitDays(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && commitDays((e.target as HTMLInputElement).value)}
-            aria-label="Número de días sin noticias"
-          />
-        </label>
-      </div>
-      <p className="muted small">
-        {w.Players} sin ninguna nota nueva ni actualizada en su seguimiento. La guía propone dos conversaciones de 5–10 minutos por semana.
-      </p>
-      {(news.isPending || players.isPending) && <Spinner />}
-      {news.isError && <ErrorMessage error={news.error} onRetry={news.refetch} />}
-      {news.isSuccess && players.isSuccess && stale.length === 0 && (
-        <EmptyState>
-          {w.All} {w.thePl} {w.players} tienen noticias recientes. 👏
-        </EmptyState>
-      )}
-      {stale.length > 0 && (
-        <ul className="chips">
-          {stale.map((r) => {
-            const p = playerById.get(r.player_id)
-            if (!p) return null
-            return (
-              <li key={r.player_id}>
-                <Link className="chip" to={`/jugadores/${p.id}`}>
-                  {playerName(p)}
-                  <span className="muted small">
-                    · {catName.get(p.category_id)} · {r.ago === null ? 'sin notas' : `hace ${r.ago} d`}
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-      )}
     </section>
   )
 }

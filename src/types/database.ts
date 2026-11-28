@@ -239,19 +239,25 @@ isOneToOne: false
                   ]
                 },"player_notes": {
                   Row: {
-                    "author_id": string | null,"body": string,"created_at": string,"follow_up": boolean,"follow_up_done": boolean,"id": string,"note_date": string,"player_id": string,"topic": Database["public"]['Enums']["note_topic"] | null,"type": Database["public"]['Enums']["note_type"],"updated_at": string
+                    "author_id": string | null,"body": string,"created_at": string,"follow_up": boolean,"follow_up_done": boolean,"follow_up_owner": string | null,"id": string,"note_date": string,"player_id": string,"topic": Database["public"]['Enums']["note_topic"] | null,"type": Database["public"]['Enums']["note_type"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string | null,"body": string,"created_at"?: string,"follow_up"?: boolean,"follow_up_done"?: boolean,"id"?: string,"note_date"?: string,"player_id": string,"topic"?: Database["public"]['Enums']["note_topic"] | null,"type"?: Database["public"]['Enums']["note_type"],"updated_at"?: string
+                    "author_id"?: string | null,"body": string,"created_at"?: string,"follow_up"?: boolean,"follow_up_done"?: boolean,"follow_up_owner"?: string | null,"id"?: string,"note_date"?: string,"player_id": string,"topic"?: Database["public"]['Enums']["note_topic"] | null,"type"?: Database["public"]['Enums']["note_type"],"updated_at"?: string
                   }
                   Update: {
-                    "author_id"?: string | null,"body"?: string,"created_at"?: string,"follow_up"?: boolean,"follow_up_done"?: boolean,"id"?: string,"note_date"?: string,"player_id"?: string,"topic"?: Database["public"]['Enums']["note_topic"] | null,"type"?: Database["public"]['Enums']["note_type"],"updated_at"?: string
+                    "author_id"?: string | null,"body"?: string,"created_at"?: string,"follow_up"?: boolean,"follow_up_done"?: boolean,"follow_up_owner"?: string | null,"id"?: string,"note_date"?: string,"player_id"?: string,"topic"?: Database["public"]['Enums']["note_topic"] | null,"type"?: Database["public"]['Enums']["note_type"],"updated_at"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "player_notes_author_id_fkey"
       columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_notes_follow_up_owner_fkey"
+      columns: ["follow_up_owner"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -427,14 +433,14 @@ isOneToOne: false
                   ]
                 },"team_commitments": {
                   Row: {
-                    "active": boolean,"category_id": string | null,"created_at": string,"description": string,"id": string,"sort_order": number,"sport": Database["public"]['Enums']["sport_type"],"status": Database["public"]['Enums']["commitment_status"],"title": string,"updated_at": string
+                    "active": boolean,"category_id": string | null,"created_at": string,"description": string,"id": string,"sort_order": number,"sport": Database["public"]['Enums']["sport_type"] | null,"status": Database["public"]['Enums']["commitment_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"category_id"?: string | null,"created_at"?: string,"description"?: string,"id"?: string,"sort_order"?: number,"sport"?: Database["public"]['Enums']["sport_type"],"status"?: Database["public"]['Enums']["commitment_status"],"title": string,"updated_at"?: string
+                    "active"?: boolean,"category_id"?: string | null,"created_at"?: string,"description"?: string,"id"?: string,"sort_order"?: number,"sport"?: Database["public"]['Enums']["sport_type"] | null,"status"?: Database["public"]['Enums']["commitment_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"category_id"?: string | null,"created_at"?: string,"description"?: string,"id"?: string,"sort_order"?: number,"sport"?: Database["public"]['Enums']["sport_type"],"status"?: Database["public"]['Enums']["commitment_status"],"title"?: string,"updated_at"?: string
+                    "active"?: boolean,"category_id"?: string | null,"created_at"?: string,"description"?: string,"id"?: string,"sort_order"?: number,"sport"?: Database["public"]['Enums']["sport_type"] | null,"status"?: Database["public"]['Enums']["commitment_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -497,11 +503,6 @@ isOneToOne: false
               "ausente": number,"justificado": number,"lesionado": number,"player_id": string,"presente": number,"rate": number,"total": number
             }[]
                            },
-"player_last_news":
-{ Args: { "p_sport": Database["public"]['Enums']["sport_type"] }; Returns: {
-              "last_news_date": string,"player_id": string
-            }[]
-                           },
 "player_match_stats":
 { Args: { "p_category_id"?: string,"p_from"?: string,"p_to"?: string }; Returns: {
               "ausente": number,"called_up": number,"justificado": number,"lesionado": number,"player_id": string,"presente": number,"rate": number
@@ -521,6 +522,9 @@ isOneToOne: false
                            },
 "set_note_follow_up_done":
 { Args: { "p_done"?: boolean,"p_note_id": string }; Returns: undefined
+                           },
+"set_note_follow_up_owner":
+{ Args: { "p_note_id": string,"p_owner"?: string }; Returns: undefined
                            },
 "volley_sets_valid":
 { Args: { "p_sets": Json }; Returns: boolean

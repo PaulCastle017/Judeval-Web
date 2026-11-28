@@ -185,9 +185,26 @@ try {
     .single()
   check(!cErr && !cuErr && updatedC?.status === 'cumplido', 'cambia el estado de un compromiso', cErr ?? cuErr)
 
-  const { data: news, error: newsErr } = await coach.rpc('player_last_news', { p_sport: 'futsal' })
-  const myNews = news?.find((n) => n.player_id === player.id)
-  check(!newsErr && myNews?.last_news_date, 'noticias: el jugador con nota reciente tiene fecha', newsErr ?? myNews)
+  // Seguimiento con responsable: quien lo crea elige a otra persona; luego se pasa a «Todos»
+  const { data: owned, error: ownErr } = await coach
+    .from('player_notes')
+    .insert({ player_id: player.id, body: 'Acompañamiento personalizado', follow_up: true, follow_up_owner: au.user.id })
+    .select('id, follow_up_owner')
+    .single()
+  check(!ownErr && owned?.follow_up_owner === au.user.id, 'crea un seguimiento con responsable asignado a otra persona', ownErr)
+  const { error: toAllErr } = await coach.rpc('set_note_follow_up_owner', { p_note_id: owned.id })
+  const { data: ownedAfter } = await admin.from('player_notes').select('follow_up_owner').eq('id', owned.id).single()
+  check(!toAllErr && ownedAfter?.follow_up_owner === null, 'el autor pasa el seguimiento a «Todos»', toAllErr)
+  const { error: newsGoneErr } = await coach.rpc('player_last_news', { p_sport: 'futsal' })
+  check(!!newsGoneErr, '«Sin noticias individuales» ya no existe en la base de datos')
+
+  // Compromiso de toda la escuela: se ve desde los dos deportes
+  const { data: school, error: schoolErr } = await admin.from('team_commitments').insert({ sport: null, title: 'Compromiso escuela smoke' }).select('id').single()
+  check(!schoolErr, 'crea un compromiso de toda la escuela', schoolErr)
+  created.schoolCommitmentId = school?.id
+  const seenFrom = async (sp) =>
+    ((await coach.from('team_commitments').select('id').or(`sport.eq.${sp},sport.is.null`)).data ?? []).some((c) => c.id === school?.id)
+  check((await seenFrom('futsal')) && (await seenFrom('voley')), 'el compromiso de la escuela se ve en fútbol sala y en voley')
 
   const { data: match, error: mErr } = await coach
     .from('matches')
@@ -352,6 +369,7 @@ try {
   if (created.reviewId) await service.from('staff_reviews').delete().eq('id', created.reviewId)
   if (created.linkedReviewId) await service.from('staff_reviews').delete().eq('id', created.linkedReviewId)
   if (created.commitmentId) await service.from('team_commitments').delete().eq('id', created.commitmentId)
+  if (created.schoolCommitmentId) await service.from('team_commitments').delete().eq('id', created.schoolCommitmentId)
   if (created.matchId) await service.from('matches').delete().eq('id', created.matchId)
   if (created.voleyMatchId) await service.from('matches').delete().eq('id', created.voleyMatchId)
   if (created.exerciseId) await service.from('exercises').delete().eq('id', created.exerciseId)
