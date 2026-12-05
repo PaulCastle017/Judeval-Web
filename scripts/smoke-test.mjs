@@ -33,7 +33,7 @@ const stamp = Date.now()
 const ADMIN_EMAIL = `smoke-admin-${stamp}@test.local`
 const COACH_EMAIL = `smoke-coach-${stamp}@test.local`
 const PASS = 'Prueba1234'
-const created = { users: [], eventId: null, meetingId: null, playerId: null, reviewId: null, commitmentId: null, matchId: null, voleyMatchId: null, exerciseId: null, linkedReviewId: null }
+const created = { users: [], voleyPlayerId: null, eventId: null, meetingId: null, playerId: null, reviewId: null, commitmentId: null, matchId: null, voleyMatchId: null, exerciseId: null, linkedReviewId: null }
 
 async function callAdminFn(client, body) {
   const { data, error } = await client.functions.invoke('admin-users', { body })
@@ -268,6 +268,19 @@ try {
   const { error: vBad } = await coach.from('matches').update({ sets: sets31.slice(0, 2) }).eq('id', vMatch.id)
   check(!!vBad, 'voley: rechaza un resultado con menos de 3 sets')
 
+  // Voley: una alineación por cada uno de los 3 primeros sets
+  const { data: vPlayer, error: vpErr } = await coach.from('players').insert({ category_id: voleyCats[0].id, first_name: 'Jugadora Smoke' }).select('id').single()
+  check(!vpErr, 'crea una jugadora de voley', vpErr)
+  created.voleyPlayerId = vPlayer?.id
+  await coach.rpc('set_match_squad', { p_match_id: vMatch.id, p_player_ids: [vPlayer.id] })
+  let setErr = null
+  for (const n of [1, 2, 3]) {
+    const { error } = await coach.rpc('set_match_set_lineup', { p_match_id: vMatch.id, p_set: n, p_slots: { [`p${n}`]: vPlayer.id } })
+    setErr ??= error
+  }
+  const { data: setRows } = await coach.from('match_set_lineups').select('set_number, slot').eq('match_id', vMatch.id).order('set_number')
+  check(!setErr && setRows?.map((r) => `${r.set_number}:${r.slot}`).join(',') === '1:p1,2:p2,3:p3', 'voley: alineaciones de los sets 1, 2 y 3', setErr ?? setRows)
+
   const { data: ex, error: exErr } = await coach
     .from('exercises')
     .insert({ sport: 'futsal', title: 'Rondo smoke', url: 'https://youtu.be/dQw4w9WgXcQ', tags: ['tecnica'], default_minutes: 10 })
@@ -338,6 +351,28 @@ try {
   const { data: mtSeen } = await admin.from('meetings').select('title, event_id').eq('id', mt.id).single()
   check(mtSeen?.event_id === ev.id, 'el acta es visible para todo el staff y queda vinculada')
 
+  console.log('3c. DNI en Storage privado')
+  // PNG de 1×1 px
+  const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))
+  const dniPath = `${player.id}/smoke.png`
+  const { error: upErr } = await coach.storage.from('dni').upload(dniPath, png, { contentType: 'image/png' })
+  check(!upErr, 'sube la imagen del DNI al bucket privado', upErr)
+  const { error: docErr } = await coach.from('player_documents').insert({ player_id: player.id, dni: '12345678Z', dni_image_path: dniPath, consent: true })
+  check(!docErr, 'guarda el DNI con autorización', docErr)
+  const { data: signed, error: signErr } = await coach.storage.from('dni').createSignedUrl(dniPath, 60)
+  const signedOk = signed ? (await fetch(signed.signedUrl)).ok : false
+  check(!signErr && signedOk, 'el staff ve la imagen con un enlace temporal', signErr)
+  const { data: publicUrl } = service.storage.from('dni').getPublicUrl(dniPath)
+  check(!(await fetch(publicUrl.publicUrl)).ok, 'la imagen NO es accesible con un enlace público')
+  const anonDl = await newClient().storage.from('dni').download(dniPath)
+  check(!!anonDl.error, 'sin sesión no se puede descargar la imagen')
+  const { error: badTypeErr } = await coach.storage.from('dni').upload(`${player.id}/x.txt`, new Blob(['hola'], { type: 'text/plain' }), { contentType: 'text/plain' })
+  check(!!badTypeErr, 'el bucket rechaza archivos que no son imagen ni PDF')
+  const { error: rmErr } = await coach.storage.from('dni').remove([dniPath])
+  await coach.from('player_documents').delete().eq('player_id', player.id)
+  const { data: left } = await service.storage.from('dni').list(player.id)
+  check(!rmErr && (left ?? []).length === 0, 'borra la imagen del DNI', rmErr)
+
   console.log('4. Permisos negativos')
   const { error: roleErr } = await coach.from('profiles').update({ role: 'admin' }).eq('id', coachId)
   check(!!roleErr, 'el entrenador NO puede cambiarse el rol')
@@ -372,6 +407,7 @@ try {
   if (created.schoolCommitmentId) await service.from('team_commitments').delete().eq('id', created.schoolCommitmentId)
   if (created.matchId) await service.from('matches').delete().eq('id', created.matchId)
   if (created.voleyMatchId) await service.from('matches').delete().eq('id', created.voleyMatchId)
+  if (created.voleyPlayerId) await service.from('players').delete().eq('id', created.voleyPlayerId)
   if (created.exerciseId) await service.from('exercises').delete().eq('id', created.exerciseId)
   if (created.meetingId) await service.from('meetings').delete().eq('id', created.meetingId)
   if (created.eventId) await service.from('calendar_events').delete().eq('id', created.eventId)

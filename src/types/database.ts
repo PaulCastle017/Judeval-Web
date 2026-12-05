@@ -173,6 +173,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"match_set_lineups": {
+                  Row: {
+                    "match_id": string,"player_id": string,"set_number": number,"slot": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "match_id": string,"player_id": string,"set_number": number,"slot": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "match_id"?: string,"player_id"?: string,"set_number"?: number,"slot"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "match_set_lineups_match_id_player_id_fkey"
+      columns: ["match_id","player_id"]
+isOneToOne: false
+      referencedRelation: "match_players"
+      referencedColumns: ["match_id","player_id"]
+    }
+                  ]
                 },"matches": {
                   Row: {
                     "category_id": string,"competition": string,"created_at": string,"created_by": string | null,"finished_at": string | null,"finished_by": string | null,"goals_against": number | null,"goals_for": number | null,"id": string,"location": string,"match_date": string,"notes": string,"opponent": string,"sets": Json | null,"start_time": string | null,"updated_at": string,"venue": Database["public"]['Enums']["match_venue"]
@@ -231,6 +251,38 @@ isOneToOne: true
       referencedColumns: ["id"]
     },{
       foreignKeyName: "meetings_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"player_documents": {
+                  Row: {
+                    "consent": boolean,"consent_at": string,"consent_by": string | null,"created_at": string,"dni": string | null,"dni_image_path": string | null,"player_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "consent": boolean,"consent_at"?: string,"consent_by"?: string | null,"created_at"?: string,"dni"?: string | null,"dni_image_path"?: string | null,"player_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "consent"?: boolean,"consent_at"?: string,"consent_by"?: string | null,"created_at"?: string,"dni"?: string | null,"dni_image_path"?: string | null,"player_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "player_documents_consent_by_fkey"
+      columns: ["consent_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_documents_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: true
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "player_documents_updated_by_fkey"
       columns: ["updated_by"]
 isOneToOne: false
       referencedRelation: "profiles"
@@ -516,6 +568,9 @@ isOneToOne: false
                            },
 "set_match_lineup":
 { Args: { "p_match_id": string,"p_slots": Json }; Returns: undefined
+                           },
+"set_match_set_lineup":
+{ Args: { "p_match_id": string,"p_set": number,"p_slots": Json }; Returns: undefined
                            },
 "set_match_squad":
 { Args: { "p_match_id": string,"p_player_ids": (string)[] }; Returns: undefined

@@ -14,6 +14,9 @@ Basada en la guía «Acompañar, unir y hacer equipo»:
   todo el equipo técnico). Lo pueden cambiar el autor, el responsable actual (cualquiera si es de «Todos») o un admin.
 - **Jugadores**: ficha por categoría con disponibilidad, consideraciones físicas, asistencia, revisiones en las que se le menciona y cronología de notas
   (observaciones, conversaciones individuales, reconocimientos e incidencias) con seguimientos pendientes.
+  **🪪 DNI/NIE opcional** (con letra de control) e **imagen del documento** opcional, marcados como dato sensible: para guardarlos hay que
+  marcar la autorización de la familia/tutor (queda quién y cuándo). El DNI se muestra oculto («•••••678Z») y la imagen se guarda en un
+  **bucket privado de Supabase Storage**: solo se ve con enlaces temporales de 60 s. Se pueden borrar por separado.
 - **Entrenamientos**: pestañas Próximos / Anteriores / **Biblioteca de ejercicios**. Cada sesión tiene fecha, hora, duración, categoría, notas y ejercicios;
   al añadir un ejercicio se elige de la biblioteca (con miniatura del vídeo), se crea uno nuevo o se añade uno rápido. Cada ejercicio lleva sus minutos,
   notas y orden, y una barra de tiempo muestra el reparto. Sobre esa misma sesión se pasa lista.
@@ -21,7 +24,7 @@ Basada en la guía «Acompañar, unir y hacer equipo»:
   táctica, físico, juego reducido, vuelta a la calma). Los vídeos de YouTube se ven dentro de la app solo al pulsar (`youtube-nocookie`).
   Editar o borrar un ejercicio no altera los entrenamientos ya preparados (guardan una copia).
 - **Partidos**: calendario (rival, lugar, local/visitante, competición), convocatoria, **alineación sobre el campo** (fútbol sala: portero, cierre,
-  alas y pívot; voley: rotación inicial P1–P6; se coloca tocando o arrastrando), asistencia de los convocados y resultado según el deporte
+  alas y pívot; voley: **una rotación P1–P6 por cada uno de los 3 primeros sets**, con «Copiar del set anterior»; se coloca tocando o arrastrando), asistencia de los convocados y resultado según el deporte
   (fútbol sala: marcador; voley: puntos de cada set, al mejor de 5). Cuentan en el historial y en la ficha.
 - **Asistencia**: pasar lista desde el móvil (presente, ausente, justificado o lesionado), pregunta de cierre e historial con porcentajes.
 - **Revisiones**: texto libre con lo que se ha visto o se quiere resaltar, con jugadores etiquetados opcionalmente.
@@ -288,6 +291,7 @@ Cuando una versión incluye una migración nueva en `supabase/migrations/`, **el
 | `20261103120000_finish_and_review_links.sql` | «Finalizar» entrenamientos y partidos, y revisiones vinculadas a un evento (una por evento) | Solo añade columnas, pero **cambia la función `save_review`**: entre la migración y el `git push` la web antigua no puede guardar revisiones. Haz los dos pasos seguidos |
 | `20261118120000_calendar_meetings_integrity.sql` | Calendario (`calendar_events`), actas (`meetings`), `save_match_day` y triggers de integridad (convocatoria de la categoría, categoría bloqueada con convocatoria o lista, no finalizar antes del día) | Solo añade objetos. Los triggers solo afectan a cambios nuevos: los datos existentes no se tocan |
 | `20261128120000_followup_owner_school_commitments.sql` | Responsable de los seguimientos (`player_notes.follow_up_owner` + RPC `set_note_follow_up_owner`) y compromisos de «Toda la escuela» | Los seguimientos que ya existían pasan a tener como responsable a su autor. **Quita la función `player_last_news`** («Sin noticias», retirada): la web antigua fallaría solo en esa tarjeta, así que migración y `git push` seguidos |
+| `20261205120000_set_lineups_dni.sql` | Alineaciones de voley por set (`match_set_lineups` + RPC `set_match_set_lineup`), DNI (`player_documents`) y bucket privado `dni` de Storage con sus permisos | La rotación de voley ya guardada **pasa al Set 1**: la web antigua la vería vacía hasta publicar la nueva, así que migración y `git push` seguidos. Fútbol sala no cambia |
 
 1. **Copia de seguridad**:
 

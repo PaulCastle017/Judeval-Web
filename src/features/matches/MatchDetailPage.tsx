@@ -17,7 +17,7 @@ import { MatchResultBadge } from './MatchResultBadge'
 import type { Enums, Tables } from '../../types/database'
 import { parseSetRows, parseSets, type SetRow, type VolleySet } from '../../lib/volley'
 import { VolleySetsEditor } from './VolleySetsEditor'
-import { Lineup } from './Lineup'
+import { MatchLineup } from './MatchLineup'
 import { NewMatchWizard } from './NewMatchWizard'
 import { rememberMatch } from '../../lib/defaults'
 import { useIsMobileOnMount } from '../../components/mobile/useIsMobile'
@@ -86,7 +86,7 @@ export function MatchDetailPage() {
       {/* Claves estables: recargar tras guardar no debe remontar (se perdería el aviso de guardado
           o lo que se esté escribiendo en «Día de partido»). La alineación sí se reinicia si cambia la convocatoria. */}
       {m && <MatchSquad key={`squad-${m.id}`} match={m} sport={matchSport} readOnly={Boolean(m.finished_at)} />}
-      {m && <Lineup key={`lineup-${squadKey(m)}`} matchId={m.id} squad={m.match_players} sport={matchSport} readOnly={Boolean(m.finished_at)} />}
+      {m && <MatchLineup key={`lineup-${squadKey(m)}`} matchId={m.id} squad={m.match_players} sport={matchSport} readOnly={Boolean(m.finished_at)} />}
       {m && m.match_date <= todayISO() && <MatchDay key={`day-${m.id}`} match={m} sport={matchSport} readOnly={Boolean(m.finished_at)} />}
     </div>
   )

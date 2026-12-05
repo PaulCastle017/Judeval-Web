@@ -1,19 +1,17 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
-import { unwrap, usePlayers } from '../../lib/queries'
+import { usePlayers } from '../../lib/queries'
 import { playerName } from '../../lib/format'
 import { wordsForSport } from '../../i18n/useWords'
 import type { Sport } from '../../sport/storage'
 import { ErrorMessage, SuccessMessage } from '../../components/ui'
 import { FutsalCourt, VolleyCourt } from './Courts'
 import { initials, lineupSlots, type SlotId } from './lineupSlots'
-import type { Tables } from '../../types/database'
 import { DragIcon } from '../../components/icons'
 
-type SquadRow = Pick<Tables<'match_players'>, 'player_id' | 'lineup_slot'>
-type Assignment = Partial<Record<SlotId, string | null>>
+type SquadRow = { player_id: string }
+export type Assignment = Partial<Record<SlotId, string | null>>
 type Drag = { playerId: string; startX: number; startY: number; active: boolean }
 
 /**
@@ -22,8 +20,36 @@ type Drag = { playerId: string; startX: number; startY: number; active: boolean 
  *  2) tocar a una persona de «Suplentes» y después el puesto,
  *  3) arrastrarla (ratón o dedo) a un puesto; entre puestos se intercambian.
  * `readOnly` (partido finalizado): se ve la alineación, pero no se cambia hasta reabrir.
+ *
+ * Solo dibuja y edita: los datos llegan en `initial` y se guardan con `onSave` (fútbol sala:
+ * una alineación por partido; voley: una por set, ver VolleySetLineups).
+ * Con `heading` se pinta como tarjeta propia; sin él, dentro de otra (las pestañas de sets).
  */
-export function Lineup({ matchId, squad, sport, readOnly = false }: { matchId: string; squad: SquadRow[]; sport: Sport; readOnly?: boolean }) {
+export function Lineup({
+  squad,
+  sport,
+  initial,
+  onSave,
+  heading,
+  saveLabel = 'Guardar alineación',
+  savedMessage = 'Alineación guardada.',
+  copyFrom,
+  onAssignmentChange,
+  readOnly = false,
+}: {
+  squad: SquadRow[]
+  sport: Sport
+  initial: Assignment
+  onSave: (slots: Record<string, string>) => Promise<unknown>
+  heading?: (filled: number, total: number) => ReactNode
+  saveLabel?: string
+  savedMessage?: string
+  /** Voley: «Copiar del set anterior» (lo que haya en ese set, guardado o no) */
+  copyFrom?: { label: string; assignment: Assignment }
+  /** Avisa de cada cambio (para copiar entre sets y contar puestos en las pestañas) */
+  onAssignmentChange?: (assignment: Assignment) => void
+  readOnly?: boolean
+}) {
   const queryClient = useQueryClient()
   const w = wordsForSport(sport)
   const players = usePlayers(sport)
@@ -33,9 +59,6 @@ export function Lineup({ matchId, squad, sport, readOnly = false }: { matchId: s
     return p ? playerName(p) : '…'
   }
 
-  const initial: Assignment = Object.fromEntries(
-    squad.filter((r) => r.lineup_slot).map((r) => [r.lineup_slot as SlotId, r.player_id]),
-  )
   const [assignment, setAssignment] = useState<Assignment>(initial)
   const [savedAssignment, setSavedAssignment] = useState<Assignment>(initial)
   const [selected, setSelected] = useState<string | null>(null)
@@ -49,6 +72,19 @@ export function Lineup({ matchId, squad, sport, readOnly = false }: { matchId: s
   const bench = squad.map((r) => r.player_id).filter((id) => !placed.has(id))
   const sameAs = (a: Assignment, b: Assignment) => slots.every((s) => (a[s.id] ?? null) === (b[s.id] ?? null))
   const dirty = !sameAs(assignment, savedAssignment)
+
+  useEffect(() => {
+    onAssignmentChange?.(assignment)
+  }, [assignment, onAssignmentChange])
+
+  /** Copia otra alineación (p. ej. el set anterior): solo con personas que siguen convocadas */
+  function copy(source: Assignment) {
+    const inSquad = new Set(squad.map((r) => r.player_id))
+    setSaved(false)
+    setAssignment(Object.fromEntries(Object.entries(source).filter(([, id]) => id && inSquad.has(id))) as Assignment)
+    setSelected(null)
+    setOpenSlot(null)
+  }
 
   function place(playerId: string, slot: SlotId) {
     setSaved(false)
@@ -125,7 +161,7 @@ export function Lineup({ matchId, squad, sport, readOnly = false }: { matchId: s
   const save = useMutation({
     mutationFn: async () => {
       const payload = Object.fromEntries(Object.entries(assignment).filter(([, id]) => id)) as Record<string, string>
-      unwrap(await supabase.rpc('set_match_lineup', { p_match_id: matchId, p_slots: payload }))
+      await onSave(payload)
     },
     onSuccess: async () => {
       setSaved(true)
@@ -137,13 +173,8 @@ export function Lineup({ matchId, squad, sport, readOnly = false }: { matchId: s
   const filled = slots.filter((s) => assignment[s.id]).length
   const openDef = slots.find((s) => s.id === openSlot)
 
-  return (
-    <section className="card stack-sm">
-      <div className="card-head">
-        <h2>
-          🧩 Alineación · {filled}/{slots.length} {sport === 'voley' ? 'en la rotación inicial' : 'titulares'}
-        </h2>
-      </div>
+  const body = (
+    <>
       {squad.length === 0 ? (
         <p className="muted">Guarda primero la convocatoria para poder colocar a {w.thePl} {w.calledUpPl}.</p>
       ) : (
@@ -152,6 +183,18 @@ export function Lineup({ matchId, squad, sport, readOnly = false }: { matchId: s
             <p className="muted small">
               Toca un puesto y elige quién juega, toca a alguien de «Suplentes» y luego el puesto, o arrástralo al campo.
             </p>
+          )}
+          {copyFrom && !readOnly && (
+            <div>
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={!Object.values(copyFrom.assignment).some(Boolean)}
+                onClick={() => copy(copyFrom.assignment)}
+              >
+                📋 {copyFrom.label}
+              </button>
+            </div>
           )}
           <div className={`court court-${sport}`}>
             {sport === 'futsal' ? <FutsalCourt /> : <VolleyCourt />}
@@ -240,11 +283,11 @@ export function Lineup({ matchId, squad, sport, readOnly = false }: { matchId: s
           </div>
 
           {save.isError && <ErrorMessage message={toMessage(save.error)} />}
-          {saved && !dirty && <SuccessMessage>Alineación guardada.</SuccessMessage>}
+          {saved && !dirty && <SuccessMessage>{savedMessage}</SuccessMessage>}
           {!readOnly && (
             <div>
               <button type="button" className="btn btn-primary" disabled={save.isPending || !dirty} onClick={() => save.mutate()}>
-                {save.isPending ? 'Guardando…' : 'Guardar alineación'}
+                {save.isPending ? 'Guardando…' : saveLabel}
               </button>
             </div>
           )}
@@ -255,6 +298,16 @@ export function Lineup({ matchId, squad, sport, readOnly = false }: { matchId: s
           {ghost.label}
         </div>
       )}
+    </>
+  )
+
+  if (!heading) return <div className="stack-sm">{body}</div>
+  return (
+    <section className="card stack-sm">
+      <div className="card-head">
+        <h2>{heading(filled, slots.length)}</h2>
+      </div>
+      {body}
     </section>
   )
 }

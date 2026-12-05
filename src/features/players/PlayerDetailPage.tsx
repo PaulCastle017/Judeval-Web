@@ -9,6 +9,7 @@ import { labelsForSport, useWords, wordsForSport } from '../../i18n/useWords'
 import { useAuth } from '../../auth/AuthProvider'
 import { Badge, ConfirmButton, EmptyState, ErrorMessage, Spinner } from '../../components/ui'
 import { PlayerForm } from './PlayerForm'
+import { PlayerDocument } from './PlayerDocument'
 import { NoteForm, NoteList } from './Notes'
 import { MatchResultBadge } from '../matches/MatchResultBadge'
 import { useSport } from '../../sport/SportProvider'
@@ -76,7 +77,15 @@ export function PlayerDetailPage() {
   })
 
   const remove = useMutation({
-    mutationFn: async () => unwrap(await supabase.from('players').delete().eq('id', id).select('id')),
+    mutationFn: async () => {
+      // La imagen del DNI está en Storage: borrar la ficha no la borra, así que va primero
+      const doc = unwrapMaybe(await supabase.from('player_documents').select('dni_image_path').eq('player_id', id).maybeSingle())
+      if (doc?.dni_image_path) {
+        const { error } = await supabase.storage.from('dni').remove([doc.dni_image_path])
+        if (error) throw error
+      }
+      return unwrap(await supabase.from('players').delete().eq('id', id).select('id'))
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['players'] })
       navigate('/jugadores', { replace: true })
@@ -153,6 +162,8 @@ export function PlayerDetailPage() {
           <p className="pre">{p.physical_considerations || <span className="muted">Ninguna registrada.</span>}</p>
         </section>
       </div>
+
+      <PlayerDocument playerId={p.id} playerLabel={playerName(p)} />
 
       <section className="card">
         <h2>

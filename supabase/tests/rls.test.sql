@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(159);
+select plan(182);
 
 -- Usuarios de prueba ---------------------------------------------------------------
 insert into auth.users (id, email, aud, role) values
@@ -444,6 +444,68 @@ select throws_ok($$insert into public.team_commitments (sport, category_id, titl
 reset role;
 
 select hasnt_function('public', 'player_last_news', '«Sin noticias individuales» retirada');
+
+-- ALINEACIÓN DE VOLEY POR SET Y DNI (v9) ------------------------------------------------
+select set_config('request.jwt.claims', '{}', true);
+insert into players (id, category_id, first_name) values
+  ('00000000-0000-0000-0000-0000000000f8', '00000000-0000-0000-0000-00000000ca72', 'Segunda Voley');
+insert into matches (id, category_id, match_date, opponent) values
+  ('00000000-0000-0000-0000-0000000000e6', '00000000-0000-0000-0000-00000000ca72', '2030-07-01', 'Rival por sets');
+insert into match_players (match_id, player_id) values
+  ('00000000-0000-0000-0000-0000000000e6', '00000000-0000-0000-0000-0000000000f3'),
+  ('00000000-0000-0000-0000-0000000000e6', '00000000-0000-0000-0000-0000000000f8');
+
+set local role anon;
+select throws_ok('select * from public.match_set_lineups', '42501', null, 'anon no ve las alineaciones por set');
+select throws_ok('select * from public.player_documents', '42501', null, 'anon no ve los DNI');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$select public.set_match_set_lineup('00000000-0000-0000-0000-0000000000e6', 1::smallint,
+  '{"p1": "00000000-0000-0000-0000-0000000000f3", "p2": "00000000-0000-0000-0000-0000000000f8"}')$$, 'voley: guarda la alineación del set 1');
+select lives_ok($$select public.set_match_set_lineup('00000000-0000-0000-0000-0000000000e6', 2::smallint,
+  '{"p1": "00000000-0000-0000-0000-0000000000f8"}')$$, 'voley: guarda la alineación del set 2');
+select is((select count(*)::int from match_set_lineups where match_id = '00000000-0000-0000-0000-0000000000e6' and set_number = 1), 2, 'el set 1 conserva sus 2 puestos');
+select is((select count(*)::int from match_set_lineups where match_id = '00000000-0000-0000-0000-0000000000e6'), 3, 'cada set es independiente');
+select throws_ok($$select public.set_match_set_lineup('00000000-0000-0000-0000-0000000000e6', 1::smallint,
+  '{"p1": "00000000-0000-0000-0000-0000000000f3", "p2": "00000000-0000-0000-0000-0000000000f3"}')$$, '23505', null, 'nadie ocupa dos puestos en el mismo set');
+select throws_ok($$select public.set_match_set_lineup('00000000-0000-0000-0000-0000000000e6', 3::smallint,
+  '{"p1": "00000000-0000-0000-0000-0000000000f1"}')$$, '23503', null, 'solo se alinea a convocadas');
+select throws_ok($$select public.set_match_set_lineup('00000000-0000-0000-0000-0000000000e6', 4::smallint, '{}')$$, '22023', null, 'solo hay sets 1 a 3');
+select throws_ok($$select public.set_match_set_lineup('00000000-0000-0000-0000-0000000000e6', 3::smallint,
+  '{"pivot": "00000000-0000-0000-0000-0000000000f3"}')$$, '23514', null, 'en voley los puestos son P1 a P6');
+select is((select count(*)::int from match_set_lineups where match_id = '00000000-0000-0000-0000-0000000000e6' and set_number = 1), 2,
+  'si algo falla, el set queda como estaba (atómico)');
+select throws_ok($$select public.set_match_set_lineup('00000000-0000-0000-0000-0000000000e4', 1::smallint,
+  '{"p1": "00000000-0000-0000-0000-0000000000f1"}')$$, '23514', null, 'fútbol sala no tiene alineaciones por set');
+select lives_ok($$select public.set_match_squad('00000000-0000-0000-0000-0000000000e6', array['00000000-0000-0000-0000-0000000000f8']::uuid[])$$,
+  'se quita a una persona de la convocatoria');
+select is((select count(*)::int from match_set_lineups where player_id = '00000000-0000-0000-0000-0000000000f3'), 0,
+  'y desaparece de las alineaciones de todos los sets');
+
+-- DNI: autorización obligatoria, formato y al menos un dato
+select lives_ok($$insert into public.player_documents (player_id, dni, consent) values ('00000000-0000-0000-0000-0000000000f1', '12345678Z', true)$$,
+  'coach: guarda un DNI con autorización');
+select is((select consent_by from player_documents where player_id = '00000000-0000-0000-0000-0000000000f1'), '00000000-0000-0000-0000-0000000000c1'::uuid,
+  'queda quién registró la autorización');
+select throws_ok($$insert into public.player_documents (player_id, dni, consent) values ('00000000-0000-0000-0000-0000000000f3', '12345678Z', false)$$,
+  '23514', null, 'sin autorización no se guarda');
+select throws_ok($$insert into public.player_documents (player_id, dni, consent) values ('00000000-0000-0000-0000-0000000000f3', 'ABC', true)$$,
+  '23514', null, 'formato de DNI/NIE no válido');
+select throws_ok($$insert into public.player_documents (player_id, consent) values ('00000000-0000-0000-0000-0000000000f3', true)$$,
+  '23514', null, 'sin DNI ni imagen no hay nada que guardar');
+select throws_ok($$insert into public.player_documents (player_id, dni_image_path, consent) values ('00000000-0000-0000-0000-0000000000f3', 'otra-carpeta/x.png', true)$$,
+  '23514', null, 'la imagen tiene que estar en la carpeta del jugador/a');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated"}', true);
+set local role authenticated;
+select is((select count(*)::int from public.player_documents), 0, 'una cuenta desactivada no ve los DNI');
+reset role;
+
+select is((select public from storage.buckets where id = 'dni'), false, 'el bucket del DNI es privado');
+select is((select file_size_limit::int from storage.buckets where id = 'dni'), 5242880, 'el bucket del DNI admite como mucho 5 MB');
 
 select * from finish();
 rollback;

@@ -140,6 +140,7 @@ a.chip-static { cursor: pointer; }
 .alert-error { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
 .alert-success { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
 .alert-info { background: var(--info-bg); color: var(--info); border: 1px solid var(--info-border); }
+.alert-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
 .empty { color: var(--text-muted); margin: var(--s2) 0; }
 /* Estado vacío: icono + texto + acción opcional */
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s5) var(--s4); text-align: center; color: var(--text-muted); border: 1px dashed var(--border-strong); border-radius: var(--r-lg); }
