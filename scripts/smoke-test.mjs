@@ -33,7 +33,7 @@ const stamp = Date.now()
 const ADMIN_EMAIL = `smoke-admin-${stamp}@test.local`
 const COACH_EMAIL = `smoke-coach-${stamp}@test.local`
 const PASS = 'Prueba1234'
-const created = { users: [], voleyPlayerId: null, eventId: null, meetingId: null, playerId: null, reviewId: null, commitmentId: null, matchId: null, voleyMatchId: null, exerciseId: null, linkedReviewId: null }
+const created = { users: [], gemExerciseId: null, voleyPlayerId: null, eventId: null, meetingId: null, playerId: null, reviewId: null, commitmentId: null, matchId: null, voleyMatchId: null, exerciseId: null, linkedReviewId: null }
 
 async function callAdminFn(client, body) {
   const { data, error } = await client.functions.invoke('admin-users', { body })
@@ -205,6 +205,19 @@ try {
   const seenFrom = async (sp) =>
     ((await coach.from('team_commitments').select('id').or(`sport.eq.${sp},sport.is.null`)).data ?? []).some((c) => c.id === school?.id)
   check((await seenFrom('futsal')) && (await seenFrom('voley')), 'el compromiso de la escuela se ve en fútbol sala y en voley')
+  const { error: ownersErr } = await coach.rpc('set_commitment_owners', { p_commitment_id: school.id, p_owner_ids: [coachId, au.user.id] })
+  const { data: ownerRows } = await admin.from('team_commitments').select('commitment_owners(profile_id)').eq('id', school.id).single()
+  check(!ownersErr && ownerRows?.commitment_owners?.length === 2, 'un objetivo con dos responsables (visible para el resto del staff)', ownersErr)
+
+  const { data: gem, error: gemErr } = await coach
+    .from('exercises')
+    .insert({ sport: 'futsal', title: 'Gemini smoke', url: 'https://share.gemini.google/0O6OVHbxlzEx' })
+    .select('id')
+    .single()
+  check(!gemErr, 'la biblioteca acepta un enlace genérico https (Gemini)', gemErr)
+  created.gemExerciseId = gem?.id
+  const { error: jsErr } = await coach.from('exercises').insert({ sport: 'futsal', title: 'Malo', url: 'javascript:alert(1)' })
+  check(!!jsErr, 'la biblioteca rechaza enlaces javascript:')
 
   const { data: match, error: mErr } = await coach
     .from('matches')
@@ -409,6 +422,7 @@ try {
   if (created.voleyMatchId) await service.from('matches').delete().eq('id', created.voleyMatchId)
   if (created.voleyPlayerId) await service.from('players').delete().eq('id', created.voleyPlayerId)
   if (created.exerciseId) await service.from('exercises').delete().eq('id', created.exerciseId)
+  if (created.gemExerciseId) await service.from('exercises').delete().eq('id', created.gemExerciseId)
   if (created.meetingId) await service.from('meetings').delete().eq('id', created.meetingId)
   if (created.eventId) await service.from('calendar_events').delete().eq('id', created.eventId)
   await service.from('poll_reminders').delete().eq('slot_date', '2000-01-02')

@@ -2,32 +2,11 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { toMessage } from '../../lib/errors'
-import { staffName, unwrap, useStaff } from '../../lib/queries'
-import { ALL_OWNERS, canChangeOwner, ownerToValue, valueToOwner } from '../../lib/followUp'
+import { unwrap } from '../../lib/queries'
+import { canChangeOwner, followUpOwners, ownerToValue, valueToOwner } from '../../lib/owners'
 import { useAuth } from '../../auth/AuthProvider'
-import { useWords } from '../../i18n/useWords'
-import { Badge, ErrorMessage } from '../../components/ui'
-
-/** Desplegable de responsable: «Todos los entrenadores» + el staff activo (la sesión actual marcada «yo»). */
-export function OwnerSelect({ value, onChange, autoFocus }: { value: string; onChange: (value: string) => void; autoFocus?: boolean }) {
-  const staff = useStaff()
-  const { profile } = useAuth()
-  const w = useWords()
-  const active = (staff.data ?? []).filter((s) => s.active)
-  return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Responsable del seguimiento" autoFocus={autoFocus}>
-      <option value={ALL_OWNERS}>
-        👥 {w.All} {w.thePl} {w.coaches}
-      </option>
-      {active.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.full_name || s.email}
-          {s.id === profile?.id ? ' (yo)' : ''}
-        </option>
-      ))}
-    </select>
-  )
-}
+import { ErrorMessage } from '../../components/ui'
+import { OwnerBadges, OwnerPicker } from '../../components/Owners'
 
 /**
  * Responsable de un seguimiento, visible en Inicio y en la ficha del jugador. Quien puede
@@ -36,8 +15,6 @@ export function OwnerSelect({ value, onChange, autoFocus }: { value: string; onC
 export function FollowUpOwner({ noteId, authorId, ownerId }: { noteId: string; authorId: string | null; ownerId: string | null }) {
   const queryClient = useQueryClient()
   const { profile, isAdmin } = useAuth()
-  const staff = useStaff()
-  const w = useWords()
   const [editing, setEditing] = useState(false)
   const allowed = canChangeOwner({ author_id: authorId, follow_up_owner: ownerId }, profile?.id, isAdmin)
 
@@ -53,7 +30,7 @@ export function FollowUpOwner({ noteId, authorId, ownerId }: { noteId: string; a
   if (editing) {
     return (
       <span className="owner-edit">
-        <OwnerSelect value={ownerToValue(ownerId)} onChange={(v) => change.mutate(v)} autoFocus />
+        <OwnerPicker mode="single" value={ownerToValue(ownerId)} onChange={(v) => change.mutate(v)} autoFocus />
         <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditing(false)} disabled={change.isPending}>
           Cancelar
         </button>
@@ -63,7 +40,7 @@ export function FollowUpOwner({ noteId, authorId, ownerId }: { noteId: string; a
   }
   return (
     <span className="row-tight owner">
-      <Badge tone={ownerId ? 'info' : 'neutral'}>{ownerId ? `👤 ${staffName(staff.data, ownerId)}` : `👥 ${w.All}`}</Badge>
+      <OwnerBadges owners={followUpOwners(ownerId)} />
       {allowed && (
         <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditing(true)} aria-label="Cambiar responsable">
           Cambiar

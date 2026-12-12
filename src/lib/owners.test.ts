@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_OWNERS, canChangeOwner, isMine, ownerToValue, valueToOwner } from './followUp'
+import { ALL_OWNERS, canChangeOwner, isMine, ownerToValue, valueToOwner } from './owners'
 
 const note = { author_id: 'autor', follow_up_owner: 'resp' }
 
@@ -32,5 +32,17 @@ describe('selector de responsable', () => {
     expect(valueToOwner(ALL_OWNERS)).toBeNull()
     expect(valueToOwner('id-1')).toBe('id-1')
     expect(ownerToValue('id-1')).toBe('id-1')
+  })
+})
+
+describe('varios responsables (objetivos)', () => {
+  it('asignado nominalmente y «Los míos» con listas', async () => {
+    const { isAssignedTo, isMineList, toggleOwner } = await import('./owners')
+    expect(isAssignedTo(['a', 'b'], 'b')).toBe(true)
+    expect(isAssignedTo([], 'b')).toBe(false) // «Todos» no es nominal
+    expect(isMineList([], 'b')).toBe(true) // «Todos» también me toca
+    expect(isMineList(['a'], 'b')).toBe(false)
+    expect(toggleOwner(['a'], 'b')).toEqual(['a', 'b'])
+    expect(toggleOwner(['a', 'b'], 'a')).toEqual(['b'])
   })
 })

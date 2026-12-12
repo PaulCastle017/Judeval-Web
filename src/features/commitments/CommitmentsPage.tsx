@@ -11,8 +11,10 @@ import { useWords } from '../../i18n/useWords'
 import { Badge, ConfirmButton, EmptyState, ErrorMessage, Field, PageHeader, Spinner } from '../../components/ui'
 import type { Enums, Tables } from '../../types/database'
 import { columnsToScope, SCHOOL_SCOPE, scopeToColumns } from '../../lib/commitments'
+import { OwnerBadges, OwnerPicker } from '../../components/Owners'
 
-type Commitment = Tables<'team_commitments'>
+// Con sus responsables (sin filas = «Todos»)
+type Commitment = Tables<'team_commitments'> & { commitment_owners: { profile_id: string }[] }
 type Status = Enums<'commitment_status'>
 
 const STATUSES: Status[] = ['pendiente', 'cumplido', 'no_conseguido']
@@ -36,7 +38,7 @@ export function CommitmentsPage() {
       unwrap(
         await supabase
           .from('team_commitments')
-          .select('*')
+          .select('*, commitment_owners(profile_id)')
           // Los del deporte activo y los de toda la escuela (sport null)
           .or(`sport.eq.${sport},sport.is.null`)
           .order('sort_order')
@@ -146,6 +148,10 @@ function CommitmentCard({ commitment: c, highlighted, onEdit }: { commitment: Co
       </header>
       <h3>{c.title}</h3>
       {c.description && <p>{c.description}</p>}
+      <span className="row-tight owner" aria-label="Responsables">
+        <span className="muted small">Responsables:</span>
+        <OwnerBadges owners={c.commitment_owners.map((o) => o.profile_id)} />
+      </span>
       {(update.isError || remove.isError) && <ErrorMessage message={toMessage(update.error ?? remove.error)} />}
       <footer className="row">
         <select
@@ -188,16 +194,19 @@ function CommitmentForm({ commitment, onDone }: { commitment?: Commitment; onDon
     status: commitment?.status ?? ('pendiente' as Status),
     sort_order: String(commitment?.sort_order ?? 10),
   })
+  // Responsables: uno o varios entrenadores, o «Todos» (lista vacía, por defecto)
+  const [owners, setOwners] = useState<string[]>(commitment?.commitment_owners.map((o) => o.profile_id) ?? [])
   const [errors, setErrors] = useState<FieldErrors>({})
 
   const save = useMutation({
     mutationFn: async (values: ReturnType<typeof commitmentSchema.parse>) => {
       // «Toda la escuela» → sin deporte ni categoría; si no, el deporte del selector y la categoría elegida
       const row = { ...values, ...scopeToColumns(form.scope, formSport) }
-      if (commitment) {
-        return unwrap(await supabase.from('team_commitments').update(row).eq('id', commitment.id).select('id').single())
-      }
-      return unwrap(await supabase.from('team_commitments').insert(row).select('id').single())
+      const saved = commitment
+        ? unwrap(await supabase.from('team_commitments').update(row).eq('id', commitment.id).select('id').single())
+        : unwrap(await supabase.from('team_commitments').insert(row).select('id').single())
+      unwrap(await supabase.rpc('set_commitment_owners', { p_commitment_id: saved.id, p_owner_ids: owners }))
+      return saved
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['commitments'] })
@@ -246,6 +255,11 @@ function CommitmentForm({ commitment, onDone }: { commitment?: Commitment; onDon
         <Field label="Orden" error={errors.sort_order}>
           <input type="number" min={0} max={999} value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: e.target.value })} />
         </Field>
+      </div>
+      <div className="pick-group">
+        <span className="field-label">Responsables</span>
+        <OwnerPicker mode="multiple" value={owners} onChange={setOwners} />
+        <span className="field-hint">Una o varias personas del equipo técnico, o el equipo entero.</span>
       </div>
       <div className="row">
         <button className="btn btn-primary" disabled={save.isPending}>

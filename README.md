@@ -20,7 +20,8 @@ Basada en la guía «Acompañar, unir y hacer equipo»:
 - **Entrenamientos**: pestañas Próximos / Anteriores / **Biblioteca de ejercicios**. Cada sesión tiene fecha, hora, duración, categoría, notas y ejercicios;
   al añadir un ejercicio se elige de la biblioteca (con miniatura del vídeo), se crea uno nuevo o se añade uno rápido. Cada ejercicio lleva sus minutos,
   notas y orden, y una barra de tiempo muestra el reparto. Sobre esa misma sesión se pasa lista.
-- **Biblioteca de ejercicios** (compartida por deporte): enlaces de YouTube o Instagram, o explicación escrita, con etiquetas (calentamiento, técnica,
+- **Biblioteca de ejercicios** (compartida por deporte): **cualquier enlace https://** (YouTube e Instagram con su vista propia; el resto,
+  p. ej. Gemini, como tarjeta 🔗 con el dominio que se abre en una pestaña nueva, sin incrustar páginas ajenas), o explicación escrita, con etiquetas (calentamiento, técnica,
   táctica, físico, juego reducido, vuelta a la calma). Los vídeos de YouTube se ven dentro de la app solo al pulsar (`youtube-nocookie`).
   Editar o borrar un ejercicio no altera los entrenamientos ya preparados (guardan una copia).
 - **Partidos**: calendario (rival, lugar, local/visitante, competición), convocatoria, **alineación sobre el campo** (fútbol sala: portero, cierre,
@@ -53,7 +54,10 @@ Basada en la guía «Acompañar, unir y hacer equipo»:
   horas se proponen solas (categoría habitual del entrenador, próximo día de entreno, próximo sábado). En escritorio y al editar, todo
   sigue en una sola pantalla. Botones y campos de al menos 44 px y letra de 16 px en los campos (sin zoom en iOS).
 - **Compromisos**: «Nuestro estilo Judeval», con estado (Objetivo Cumplido, Pendiente o No Conseguido) y filtros. Ámbitos: **🏫 Toda la escuela**
-  (se ve y se actualiza igual desde fútbol sala y voley), todo el deporte o una categoría.
+  (se ve y se actualiza igual desde fútbol sala y voley), todo el deporte o una categoría. **Responsables**: uno o varios entrenadores, o
+  «Todos»; se ven en Inicio («⏳ Objetivos pendientes», con «🙋 Los míos»).
+- **📌 Asignaciones**: en Mi perfil, los seguimientos y objetivos de los que eres responsable (de los dos deportes) y, aparte, lo pendiente
+  para todo el equipo. Pulsando el nombre de cualquier responsable se abre su vista (`/equipo/:id`), visible para todo el staff.
 - **Guía rápida**: resumen de la guía.
 - **Administración**: altas y bajas de entrenadores, roles, contraseñas y categorías.
 
@@ -292,6 +296,7 @@ Cuando una versión incluye una migración nueva en `supabase/migrations/`, **el
 | `20261118120000_calendar_meetings_integrity.sql` | Calendario (`calendar_events`), actas (`meetings`), `save_match_day` y triggers de integridad (convocatoria de la categoría, categoría bloqueada con convocatoria o lista, no finalizar antes del día) | Solo añade objetos. Los triggers solo afectan a cambios nuevos: los datos existentes no se tocan |
 | `20261128120000_followup_owner_school_commitments.sql` | Responsable de los seguimientos (`player_notes.follow_up_owner` + RPC `set_note_follow_up_owner`) y compromisos de «Toda la escuela» | Los seguimientos que ya existían pasan a tener como responsable a su autor. **Quita la función `player_last_news`** («Sin noticias», retirada): la web antigua fallaría solo en esa tarjeta, así que migración y `git push` seguidos |
 | `20261205120000_set_lineups_dni.sql` | Alineaciones de voley por set (`match_set_lineups` + RPC `set_match_set_lineup`), DNI (`player_documents`) y bucket privado `dni` de Storage con sus permisos | La rotación de voley ya guardada **pasa al Set 1**: la web antigua la vería vacía hasta publicar la nueva, así que migración y `git push` seguidos. Fútbol sala no cambia |
+| `20261212120000_commitment_owners_generic_links.sql` | Responsables de los objetivos (`commitment_owners` + RPC `set_commitment_owners`) y enlaces genéricos `https://` en la Biblioteca | Solo añade y relaja: los objetivos existentes quedan como «Todos» |
 
 1. **Copia de seguridad**:
 

@@ -95,7 +95,8 @@
    (en una sola fila los campos se quedaban en ~150 px y se cortaban) */
 @media (max-width: 639px) {
   .exercise-list { container: exercises / inline-size; }
-  .exercise-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'drag num thumb actions' 'fields fields fields fields'; align-items: center; column-gap: var(--s2); row-gap: var(--s3); padding: var(--s3); }
+  .exercise-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'drag num thumb actions' 'fields fields fields fields'; align-items: center; column-gap: var(--s2); row-gap: var(--s3); padding: var(--s2); }
+  .exercise-fields .input-narrow { width: 4.5rem; } /* los 4 chips de minutos + el campo caben en una línea desde 360 px */
   .exercise-row > .exercise-drag { grid-area: drag; padding: 0.6rem 0.2rem; }
   .exercise-row > .exercise-num { grid-area: num; margin-top: 0; }
   .exercise-row > .ex-thumb { grid-area: thumb; justify-self: start; }
@@ -353,3 +354,11 @@
 .sensitive-note { justify-content: flex-start; flex-wrap: nowrap; align-items: flex-start; margin: 0; font-size: var(--fs-sm); }
 .dni-value { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 .dni-image { display: block; max-width: min(100%, 420px); max-height: 320px; object-fit: contain; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-sunken); }
+
+/* Responsables y asignaciones */
+.owner-link { text-decoration: none; }
+@media (hover: hover) { .owner-link:hover { text-decoration: underline; } }
+.btn-link { background: none; border: 0; padding: 0; font: inherit; color: var(--brand); cursor: pointer; }
+.assignments h3 { margin: 0; }
+.team-assignments > summary { cursor: pointer; font-weight: var(--fw-semibold); min-height: var(--tap); display: flex; align-items: center; gap: var(--s1); }
+.team-assignments[open] > summary { margin-bottom: var(--s2); }

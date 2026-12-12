@@ -5,7 +5,7 @@ import { toMessage } from '../../lib/errors'
 import { unwrap } from '../../lib/queries'
 import { EXERCISE_TAG_LABELS } from '../../lib/format'
 import { EXERCISE_TAGS, libraryExerciseSchema, parseForm, type ExerciseTag, type FieldErrors } from '../../lib/validation'
-import { parseVideo } from '../../lib/video'
+import { linkLabel, parseLink } from '../../lib/video'
 import type { Sport } from '../../sport/storage'
 import { ErrorMessage, Field } from '../../components/ui'
 import { Segmented } from '../../components/pickers'
@@ -47,7 +47,7 @@ export function ExerciseForm({
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [submitted, setSubmitted] = useState(false)
   const [pasteHint, setPasteHint] = useState<string | null>(null)
-  const video = parseVideo(form.url)
+  const video = parseLink(form.url)
 
   // En modo texto no se guarda enlace
   const values = { ...form, url: mode === 'video' ? form.url : '' }
@@ -56,7 +56,7 @@ export function ExerciseForm({
   if (mode === 'video') {
     // En modo vídeo lo que falta es el enlace (las notas son opcionales)
     delete allErrors.description
-    if (!values.url.trim()) allErrors.url ??= 'Pega el enlace del vídeo o cambia a «📝 Texto»'
+    if (!values.url.trim()) allErrors.url ??= 'Pega el enlace o cambia a «📝 Texto»'
   }
   const valid = parsed.ok && Object.keys(allErrors).length === 0
   // Validación en línea: el aviso aparece al salir del campo (o al intentar guardar)
@@ -132,7 +132,7 @@ export function ExerciseForm({
         value={mode}
         onChange={setMode}
         options={[
-          { value: 'video', label: '🎬 Vídeo' },
+          { value: 'video', label: '🔗 Vídeo o enlace' },
           { value: 'texto', label: '📝 Texto' },
         ]}
       />
@@ -140,19 +140,24 @@ export function ExerciseForm({
       {mode === 'video' ? (
         <div className="stack-sm">
           <button type="button" className="btn btn-touch paste-btn" onClick={() => void pasteLink()}>
-            📋 Pegar enlace de YouTube o Instagram
+            📋 Pegar enlace (YouTube, Instagram, Gemini…)
           </button>
           {pasteHint && <span className="field-hint">{pasteHint}</span>}
           <Field
             label="Enlace"
             error={errors.url}
-            hint={video ? (video.kind === 'youtube' ? '✓ Vídeo de YouTube' : '✓ Publicación de Instagram') : 'https://youtu.be/… o https://instagram.com/…'}
+            hint={video ? `✓ ${linkLabel(video)}` : 'Cualquier enlace https://: YouTube, Instagram, Gemini…'}
           >
             <input type="url" inputMode="url" value={form.url} onBlur={blur('url')} onChange={(e) => setForm({ ...form, url: e.target.value })} />
           </Field>
           {video && (
-            <div className="ex-url-preview">
+            <div className="ex-url-preview stack-sm">
               <ExerciseThumb url={form.url} />
+              {video.kind === 'link' && (
+                <a href={video.url} target="_blank" rel="noopener noreferrer" className="small">
+                  🔗 {video.host} <span aria-hidden="true">↗</span>
+                </a>
+              )}
             </div>
           )}
         </div>

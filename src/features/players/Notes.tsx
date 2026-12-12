@@ -8,8 +8,9 @@ import { noteSchema, parseForm, type FieldErrors } from '../../lib/validation'
 import { useAuth } from '../../auth/AuthProvider'
 import { useWords } from '../../i18n/useWords'
 import { Badge, ConfirmButton, EmptyState, ErrorMessage, Field } from '../../components/ui'
-import { ownerToValue } from '../../lib/followUp'
-import { FollowUpOwner, OwnerSelect } from './FollowUpOwner'
+import { ownerToValue } from '../../lib/owners'
+import { OwnerPicker } from '../../components/Owners'
+import { FollowUpOwner } from './FollowUpOwner'
 import type { Enums, Tables } from '../../types/database'
 
 type Note = Tables<'player_notes'>
@@ -135,7 +136,7 @@ export function NoteForm({ playerId, playerOptions, note, initialType, initialFo
       </label>
       {form.follow_up && (
         <Field label="Responsable del seguimiento" error={errors.follow_up_owner} hint="Una persona concreta del equipo técnico o, si lo acompañáis a la vez, el equipo entero.">
-          <OwnerSelect value={form.follow_up_owner} onChange={(v) => setForm({ ...form, follow_up_owner: v })} />
+          <OwnerPicker mode="single" value={form.follow_up_owner} onChange={(v) => setForm({ ...form, follow_up_owner: v })} />
         </Field>
       )}
       <div className="row">

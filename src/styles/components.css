@@ -7,6 +7,8 @@
   padding: var(--s4) calc(var(--s4) + 0.15rem); box-shadow: var(--shadow-1);
   min-width: 0;
 }
+/* Móvil: menos margen interior para ganar ancho útil (las hojas .sheet, más abajo, tienen el suyo) */
+@media (max-width: 639px) { .card { padding: var(--s3); } }
 .card.narrow { width: 100%; max-width: 420px; }
 .card.inactive { opacity: 0.6; }
 /* Tarjeta destacada (formularios en línea, selector de ejercicios, sugerencias…): una sola familia */
@@ -191,6 +193,13 @@ a.chip-static { cursor: pointer; }
   background: var(--surface-glass); backdrop-filter: blur(6px); border-radius: var(--r-lg);
 }
 @media (min-width: 1080px) { .sticky-actions { bottom: var(--s2); } }
+/* Móvil: alineada con el contenido (sin salirse hacia los bordes) y botones repartidos en una fila */
+@media (max-width: 639px) {
+  .sticky-actions { margin: 0; padding: var(--s2); border: 1px solid var(--border); box-shadow: var(--shadow-2); }
+  .sticky-actions > .btn { flex: 1 1 auto; }
+}
+/* Acciones destructivas fuera de las barras fijas */
+.danger-zone { display: flex; justify-content: flex-end; padding-top: var(--s3); border-top: 1px dashed var(--border-strong); }
 
 /* Selectores visuales (pickers.tsx) -------------------------------------------- */
 .pick-group { display: flex; flex-direction: column; gap: 0.45rem; }

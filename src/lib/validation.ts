@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ALLOWED_VIDEO_URL } from './video'
+import { parseLink } from './video'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const date = z.string().regex(ISO_DATE, 'Fecha no válida')
@@ -92,7 +92,7 @@ export const exerciseSchema = z.object({
   tags: z.array(z.enum(EXERCISE_TAGS)).optional(),
 })
 
-// Ejercicio de la biblioteca: enlace (YouTube / Instagram) o texto explicativo (o ambos)
+// Ejercicio de la biblioteca: enlace (YouTube, Instagram o cualquier https://) o texto explicativo (o ambos)
 export const libraryExerciseSchema = z
   .object({
     title: z.string().trim().min(1, 'Ponle un título').max(120, 'Máximo 120 caracteres'),
@@ -103,8 +103,8 @@ export const libraryExerciseSchema = z
       .pipe(
         z
           .string()
-          .regex(ALLOWED_VIDEO_URL, 'Solo enlaces https de YouTube o Instagram')
-          .nullable(),
+          .nullable()
+          .refine((v) => v === null || parseLink(v) !== null, 'Pega un enlace https:// válido (YouTube, Instagram, Gemini…)'),
       ),
     description: optionalText(4000),
     tags: z.array(z.enum(EXERCISE_TAGS)),

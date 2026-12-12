@@ -121,6 +121,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"commitment_owners": {
+                  Row: {
+                    "commitment_id": string,"created_at": string,"profile_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "commitment_id": string,"created_at"?: string,"profile_id": string
+                  }
+                  Update: {
+                    "commitment_id"?: string,"created_at"?: string,"profile_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "commitment_owners_commitment_id_fkey"
+      columns: ["commitment_id"]
+isOneToOne: false
+      referencedRelation: "team_commitments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "commitment_owners_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"exercises": {
                   Row: {
                     "created_at": string,"created_by": string | null,"default_minutes": number | null,"description": string,"id": string,"sport": Database["public"]['Enums']["sport_type"],"tags": (string)[],"title": string,"updated_at": string,"url": string | null
@@ -565,6 +591,9 @@ isOneToOne: false
                            },
 "save_review":
 { Args: { "p_body": string,"p_id": string,"p_match_id"?: string,"p_player_ids": (string)[],"p_review_date": string,"p_sport": Database["public"]['Enums']["sport_type"],"p_training_session_id"?: string }; Returns: string
+                           },
+"set_commitment_owners":
+{ Args: { "p_commitment_id": string,"p_owner_ids"?: (string)[] }; Returns: undefined
                            },
 "set_match_lineup":
 { Args: { "p_match_id": string,"p_slots": Json }; Returns: undefined

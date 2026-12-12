@@ -9,6 +9,7 @@ import { ArrowDownIcon, ArrowUpIcon, CloseIcon, DragIcon } from '../../component
 import { ExerciseThumb, TagChips, VideoPreview } from './ExerciseCard'
 import { ExercisePicker } from './ExercisePicker'
 import { exerciseFromLibrary, newExercise, type ExerciseRow, type TrainingFormApi } from './useTrainingForm'
+import { parseLink } from '../../lib/video'
 
 const MINUTE_PRESETS = [5, 10, 15, 20]
 
@@ -154,7 +155,7 @@ export function ExercisesSection({ t }: { t: TrainingFormApi }) {
               </div>
               <input
                 aria-label={`Ejercicio ${i + 1}: notas`}
-                placeholder="Notas para este entrenamiento (opcional)"
+                placeholder="Notas (opcional)"
                 maxLength={300}
                 value={ex.notes}
                 onChange={(e) => t.updateExercise(ex.key, { notes: e.target.value })}
@@ -163,7 +164,7 @@ export function ExercisesSection({ t }: { t: TrainingFormApi }) {
               <TagChips tags={ex.tags} />
               {(ex.url || ex.description) && (
                 <details className="exercise-more">
-                  <summary>{ex.url ? 'Ver vídeo' : 'Ver explicación'}</summary>
+                  <summary>{ex.url ? (parseLink(ex.url)?.kind === 'link' ? 'Ver enlace' : 'Ver vídeo') : 'Ver explicación'}</summary>
                   <VideoPreview url={ex.url} />
                   {ex.description && <p className="pre small">{ex.description}</p>}
                 </details>

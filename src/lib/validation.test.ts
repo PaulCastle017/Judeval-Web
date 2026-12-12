@@ -198,9 +198,11 @@ describe('biblioteca de ejercicios', () => {
     expect(parseForm(libraryExerciseSchema, { ...base, description: 'Dos toques máximo' }).ok).toBe(true)
     expect(parseForm(libraryExerciseSchema, { ...base, url: 'https://youtu.be/dQw4w9WgXcQ' }).ok).toBe(true)
   })
-  it('solo admite enlaces https de YouTube o Instagram y etiquetas conocidas', () => {
-    expect(parseForm(libraryExerciseSchema, { ...base, url: 'https://vimeo.com/1' }).ok).toBe(false)
+  it('admite cualquier enlace https (también Gemini), no http ni javascript, y solo etiquetas conocidas', () => {
+    expect(parseForm(libraryExerciseSchema, { ...base, url: 'https://share.gemini.google/0O6OVHbxlzEx' }).ok).toBe(true)
+    expect(parseForm(libraryExerciseSchema, { ...base, url: 'https://vimeo.com/1' }).ok).toBe(true)
     expect(parseForm(libraryExerciseSchema, { ...base, url: 'http://youtube.com/watch?v=dQw4w9WgXcQ' }).ok).toBe(false)
+    expect(parseForm(libraryExerciseSchema, { ...base, url: 'javascript:alert(1)' }).ok).toBe(false)
     expect(parseForm(libraryExerciseSchema, { ...base, description: 'x', tags: ['inventada'] }).ok).toBe(false)
     const r = parseForm(libraryExerciseSchema, { ...base, description: 'x', tags: ['tactica'], default_minutes: '15' })
     expect(r.ok && r.data.default_minutes).toBe(15)

@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { EXERCISE_TAG_LABELS } from '../../lib/format'
-import { parseVideo } from '../../lib/video'
+import { linkLabel, parseLink } from '../../lib/video'
 
 type ExerciseLike = { title: string; url?: string | null; description?: string | null; tags?: string[] | null; default_minutes?: number | null }
 
-/** Miniatura del ejercicio: vídeo de YouTube, icono de Instagram o icono de texto. */
+/** Miniatura del ejercicio: vídeo de YouTube, icono de Instagram, 🔗 para otros enlaces o 📝 para texto. */
 export function ExerciseThumb({ url, size = 'md' }: { url?: string | null; size?: 'sm' | 'md' }) {
-  const video = parseVideo(url)
+  const video = parseLink(url)
   if (video?.kind === 'youtube') {
     return (
       <span className={`ex-thumb ex-thumb-${size}`}>
@@ -19,7 +19,7 @@ export function ExerciseThumb({ url, size = 'md' }: { url?: string | null; size?
   }
   return (
     <span className={`ex-thumb ex-thumb-${size} ex-thumb-icon`} aria-hidden="true">
-      {video?.kind === 'instagram' ? '📸' : '📝'}
+      {video?.kind === 'instagram' ? '📸' : video?.kind === 'link' ? '🔗' : '📝'}
     </span>
   )
 }
@@ -39,14 +39,14 @@ export function TagChips({ tags }: { tags?: string[] | null }) {
 
 /** Tarjeta de ejercicio para la biblioteca y el desplegable. */
 export function ExerciseCard({ exercise, onClick, selected }: { exercise: ExerciseLike; onClick?: () => void; selected?: boolean }) {
-  const video = parseVideo(exercise.url)
+  const video = parseLink(exercise.url)
   return (
     <button type="button" className={`card ex-card${selected ? ' ex-card-on' : ''}`} onClick={onClick}>
       <ExerciseThumb url={exercise.url} />
       <span className="ex-card-body">
         <strong className="ex-card-title">{exercise.title}</strong>
         <span className="muted small">
-          {video?.kind === 'youtube' ? 'Vídeo de YouTube' : video?.kind === 'instagram' ? 'Instagram' : 'Explicación escrita'}
+          {video ? linkLabel(video) : 'Explicación escrita'}
           {exercise.default_minutes ? ` · ${exercise.default_minutes} min` : ''}
         </span>
         <TagChips tags={exercise.tags} />
@@ -57,13 +57,21 @@ export function ExerciseCard({ exercise, onClick, selected }: { exercise: Exerci
 
 /** Vídeo de YouTube incrustado bajo demanda (no carga nada de YouTube hasta pulsar). */
 export function VideoPreview({ url }: { url?: string | null }) {
-  const video = parseVideo(url)
+  const video = parseLink(url)
   const [playing, setPlaying] = useState(false)
   if (!video) return null
   if (video.kind === 'instagram') {
     return (
       <a href={video.url} target="_blank" rel="noopener noreferrer" className="btn btn-small">
         📸 Abrir en Instagram
+      </a>
+    )
+  }
+  // Enlace genérico (p. ej. Gemini): no se incrustan páginas ajenas; se abre en una pestaña nueva
+  if (video.kind === 'link') {
+    return (
+      <a href={video.url} target="_blank" rel="noopener noreferrer" className="btn btn-small link-out">
+        🔗 Abrir en {video.host} <span aria-hidden="true">↗</span>
       </a>
     )
   }

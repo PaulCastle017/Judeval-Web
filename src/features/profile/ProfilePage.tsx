@@ -8,6 +8,7 @@ import { useSport } from '../../sport/SportProvider'
 import { changePasswordSchema, parseForm, profileSchema, type FieldErrors } from '../../lib/validation'
 import { useAuth } from '../../auth/AuthProvider'
 import { ErrorMessage, Field, PageHeader, SuccessMessage } from '../../components/ui'
+import { Assignments } from '../staff/Assignments'
 
 export function ProfilePage() {
   const { profile, refreshProfile } = useAuth()
@@ -52,6 +53,12 @@ export function ProfilePage() {
   return (
     <div className="stack">
       <PageHeader title="Mi perfil" subtitle={`${profile.email} · ${ROLE_LABELS[profile.role]}`} />
+
+      <section className="card stack-sm">
+        <h2>📌 Mis asignaciones</h2>
+        <p className="muted small">Seguimientos pendientes y objetivos de los que eres responsable, de los dos deportes.</p>
+        <Assignments profileId={profile.id} />
+      </section>
 
       <section className="card row space-between">
         <div>

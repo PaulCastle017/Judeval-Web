@@ -22,6 +22,7 @@ import { CalendarPage } from './features/calendar/CalendarPage'
 import { EventDetailPage, NewEventPage } from './features/calendar/EventPages'
 import { MeetingsPage } from './features/meetings/MeetingsPage'
 import { MeetingDetailPage } from './features/meetings/MeetingDetailPage'
+import { StaffAssignmentsPage } from './features/staff/StaffAssignmentsPage'
 
 export function App() {
   return (
@@ -64,6 +65,7 @@ export function App() {
           <Route path="reuniones/:id" element={<MeetingDetailPage key="ver" mode="ver" />} />
           <Route path="reuniones/:id/editar" element={<MeetingDetailPage key="editar" mode="editar" />} />
           <Route path="compromisos" element={<CommitmentsPage />} />
+          <Route path="equipo/:id" element={<StaffAssignmentsPage />} />
           <Route path="guia" element={<GuidePage />} />
           <Route path="perfil" element={<ProfilePage />} />
           <Route path="mas" element={<MorePage />} />

@@ -179,12 +179,15 @@ function TrainingSinglePage({
         <Link to="/entrenamientos" className="btn btn-ghost">
           Cancelar
         </Link>
-        {session && (isAdmin || session.created_by === profile?.id) && (
-          <ConfirmButton onConfirm={() => remove.mutate()} confirmText="Borrar con su lista (la revisión se conserva)" disabled={remove.isPending}>
-            Borrar
-          </ConfirmButton>
-        )}
       </div>
+      {/* «Borrar» fuera de la barra fija: así la barra cabe en una fila en el móvil y no se pulsa sin querer */}
+      {session && (isAdmin || session.created_by === profile?.id) && (
+        <div className="danger-zone">
+          <ConfirmButton onConfirm={() => remove.mutate()} confirmText="Borrar con su lista (la revisión se conserva)" disabled={remove.isPending}>
+            Borrar entrenamiento
+          </ConfirmButton>
+        </div>
+      )}
     </form>
   )
 }

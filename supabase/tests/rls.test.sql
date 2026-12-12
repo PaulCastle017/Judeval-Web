@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(182);
+select plan(196);
 
 -- Usuarios de prueba ---------------------------------------------------------------
 insert into auth.users (id, email, aud, role) values
@@ -251,7 +251,7 @@ set local role authenticated;
 select lives_ok($$insert into public.exercises (id, sport, title, url, tags)
   values ('00000000-0000-0000-0000-0000000000b1', 'futsal', 'Rondo 4x2', 'https://youtu.be/dQw4w9WgXcQ', '{tecnica}')$$, 'coach: guarda un ejercicio con vídeo');
 select throws_ok($$insert into public.exercises (sport, title) values ('futsal', 'Vacío')$$, '23514', null, 'un ejercicio necesita enlace o explicación');
-select throws_ok($$insert into public.exercises (sport, title, url) values ('futsal', 'X', 'https://vimeo.com/1')$$, '23514', null, 'solo enlaces de YouTube o Instagram');
+select throws_ok($$insert into public.exercises (sport, title, url) values ('futsal', 'X', 'ftp://vimeo.com/1')$$, '23514', null, 'solo enlaces https://');
 select throws_ok($$insert into public.exercises (sport, title, description, tags) values ('futsal', 'X', 'y', '{inventada}')$$, '23514', null, 'solo etiquetas conocidas');
 reset role;
 
@@ -506,6 +506,45 @@ reset role;
 
 select is((select public from storage.buckets where id = 'dni'), false, 'el bucket del DNI es privado');
 select is((select file_size_limit::int from storage.buckets where id = 'dni'), 5242880, 'el bucket del DNI admite como mucho 5 MB');
+
+-- RESPONSABLES DE LOS OBJETIVOS Y ENLACES GENÉRICOS (v10) ---------------------------------
+select set_config('request.jwt.claims', '{}', true);
+insert into team_commitments (id, sport, title) values ('00000000-0000-0000-0000-0000000000c9', 'futsal', 'Objetivo con responsables');
+
+set local role anon;
+select throws_ok('select * from public.commitment_owners', '42501', null, 'anon no ve los responsables de los objetivos');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$select public.set_commitment_owners('00000000-0000-0000-0000-0000000000c9',
+  array['00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c2']::uuid[])$$, 'un objetivo con dos responsables');
+select is((select count(*)::int from commitment_owners where commitment_id = '00000000-0000-0000-0000-0000000000c9'), 2, 'quedan los dos responsables');
+select lives_ok($$select public.set_commitment_owners('00000000-0000-0000-0000-0000000000c9', '{}')$$, 'lista vacía = «Todos»');
+select is((select count(*)::int from commitment_owners where commitment_id = '00000000-0000-0000-0000-0000000000c9'), 0, 'sin responsables nominales');
+select throws_ok($$select public.set_commitment_owners('00000000-0000-0000-0000-0000000000c9',
+  array['00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000d1']::uuid[])$$, '23503', null, 'solo cuentas activas');
+select is((select count(*)::int from commitment_owners where commitment_id = '00000000-0000-0000-0000-0000000000c9'), 0, 'si algo falla no cambia nada (atómico)');
+select lives_ok($$select public.set_commitment_owners('00000000-0000-0000-0000-0000000000c9',
+  array['00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c1']::uuid[])$$, 'los duplicados se ignoran');
+select is((select count(*)::int from commitment_owners where commitment_id = '00000000-0000-0000-0000-0000000000c9'), 1, 'una sola vez cada responsable');
+-- Biblioteca: cualquier https://
+select lives_ok($$insert into public.exercises (sport, title, url) values ('futsal', 'Gemini', 'https://share.gemini.google/0O6OVHbxlzEx')$$,
+  'la biblioteca acepta enlaces genéricos https://');
+select throws_ok($$insert into public.exercises (sport, title, url) values ('futsal', 'Malo', 'javascript:alert(1)')$$,
+  '23514', null, 'rechaza javascript:');
+select throws_ok($$insert into public.exercises (sport, title, url) values ('futsal', 'Inseguro', 'http://ejemplo.com/x')$$,
+  '23514', null, 'rechaza http:// (no seguro)');
+reset role;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated"}', true);
+set local role authenticated;
+select is((select count(*)::int from public.commitment_owners), 0, 'una cuenta desactivada no ve los responsables');
+reset role;
+
+delete from team_commitments where id = '00000000-0000-0000-0000-0000000000c9';
+select is((select count(*)::int from commitment_owners where commitment_id = '00000000-0000-0000-0000-0000000000c9'), 0,
+  'al borrar el objetivo se borran sus responsables');
 
 select * from finish();
 rollback;
